@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { api, MANAGER_LABELS, type HistoryEntry } from '$lib/api';
   import { t, tMessage, type Key } from '$lib/i18n.svelte';
-  import { app, op } from '$lib/state.svelte';
+  import ReportButtons from '$lib/components/ReportButtons.svelte';
+  import { app, isMac, op } from '$lib/state.svelte';
   import { formatTime } from '$lib/time';
 
   let entries = $state<HistoryEntry[]>([]);
@@ -92,7 +93,7 @@
   function outcome(e: HistoryEntry) {
     if (e.success) return { cls: 'ok', text: t('history.ok') };
     if (e.message === 'cancelled') return { cls: '', text: t('history.cancelled') };
-    if (e.message === 'history.adminSkipped' || e.message === 'auto.noHelpers')
+    if (['history.adminSkipped', 'auto.noHelpers', 'history.caskNeedsPassword'].includes(e.message))
       return { cls: '', text: t('history.skipped') };
     return { cls: 'error', text: t('history.failed') };
   }
@@ -173,7 +174,23 @@
           {#if !e.success && e.message && e.message !== 'cancelled'}
             <details>
               <summary class="small muted">{t('op.showLog')}</summary>
+              {#if e.hint && e.message !== 'history.caskNeedsPassword'}
+                <p class="small hint">{t(`hint.${e.hint}` as Key)}</p>
+              {/if}
               <pre>{tMessage(e.message)}</pre>
+              {#if e.hint === 'app-management' && isMac()}
+                <button onclick={() => api.openAppManagement()}>{t('hint.openSettings')}</button>
+              {/if}
+              {#if o.cls === 'error'}
+                <div class="report">
+                  <ReportButtons
+                    problem={() => ({
+                      title: `${t(`action.${e.action}` as Key)}: ${e.packages.join(', ') || e.managers.join(', ')} (${e.trigger}, ${e.time})`,
+                      log: e.message.split('\n'),
+                    })}
+                  />
+                </div>
+              {/if}
             </details>
           {/if}
         </div>
@@ -189,6 +206,14 @@
 <style>
   .top {
     margin-bottom: 12px;
+  }
+
+  .hint {
+    margin-top: 6px;
+  }
+
+  .report {
+    margin-top: 8px;
   }
 
   .keep {

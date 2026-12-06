@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { t, tMessage } from '$lib/i18n.svelte';
+  import { api, type Hint } from '$lib/api';
+  import type { Problem } from '$lib/feedback';
+  import { t, tMessage, type Key } from '$lib/i18n.svelte';
   import { op } from '$lib/state.svelte';
+  import ReportButtons from './ReportButtons.svelte';
 
   let logEl = $state<HTMLPreElement | undefined>();
 
@@ -18,6 +21,23 @@
     if (op.result && !op.result.success) return { cls: 'error', text: t('op.failed') };
     return { cls: 'ok', text: t('op.done') };
   });
+
+  // Something went wrong that the developer may want to hear about (a
+  // cancelled password dialog or a busy app is not that).
+  const failed = $derived(
+    !op.running &&
+      ((op.error !== '' && op.error !== 'busy') || (!!op.result && !op.result.success && !op.result.cancelled)),
+  );
+  // A failure Suisha knows the reason for, and what to do about it.
+  const hint = $derived<Hint>(op.result?.steps.find((s) => s.hint)?.hint ?? '');
+
+  function problem(): Problem {
+    const packages = (op.result?.steps ?? []).filter((s) => !s.success).flatMap((s) => s.packages);
+    return {
+      title: [op.label, packages.join(', ')].filter(Boolean).join(': '),
+      log: op.error ? [...op.log, op.error] : op.log,
+    };
+  }
 
   function dismiss() {
     op.result = null;
@@ -41,8 +61,19 @@
         <button class="link" onclick={dismiss}>{t('common.close')}</button>
       {/if}
     </div>
+    {#if failed && hint}
+      <div class="hint">
+        <p>{t(`hint.${hint}` as Key)}</p>
+        {#if hint === 'app-management'}
+          <button class="primary" onclick={() => api.openAppManagement()}>{t('hint.openSettings')}</button>
+        {/if}
+      </div>
+    {/if}
     {#if op.showLog}
       <pre bind:this={logEl}>{op.log.join('\n')}</pre>
+    {/if}
+    {#if failed}
+      <div class="report"><ReportButtons {problem} /></div>
     {/if}
   </section>
 {/if}
@@ -63,6 +94,21 @@
   .label {
     flex: 1;
     min-width: 0;
+  }
+
+  .hint {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .hint p {
+    flex: 1;
+  }
+
+  .report {
+    margin-top: 10px;
   }
 
   pre {

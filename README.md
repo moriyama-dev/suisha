@@ -13,7 +13,7 @@ On a server, or over SSH, the same thing is one command: `suisha`.
 | **Ubuntu** 22.04 or later | **apt**, **snap**, **Flatpak** and **Homebrew** (on Linux) |
 | **macOS** 13 Ventura or later | **Homebrew** (formulae and casks) and the **Mac App Store** (through [mas](https://github.com/mas-cli/mas)) |
 
-Suisha is free and open source. It sends nothing about you or your computer anywhere, and every command it runs (`brew upgrade`, `apt-get upgrade` and so on) is shown to you.
+Suisha is free and open source. It sends nothing about you or your computer on its own, and every command it runs (`brew upgrade`, `apt-get upgrade` and so on) is shown to you. A [problem report](#reporting-a-problem) leaves your computer only when you press Send, after you have read it.
 
 ![Updates in Suisha, with automatic updates turned on](docs/updates.png)
 
@@ -27,6 +27,7 @@ Suisha is free and open source. It sends nothing about you or your computer anyw
 - **Set up a new computer.** Save the list of your apps to a file, open it on a new or reinstalled computer, and Suisha installs whatever is missing in one go.
 - **Notices that save a trip to the terminal** (Ubuntu): when Ubuntu needs a restart to finish updating, when packages are no longer needed (one button removes them), and when Flatpak has no app catalogue yet (one button adds Flathub).
 - **History** of every install, removal and update, including the automatic ones. You choose how long entries are kept: 3, 30, 100 or 400 days, any number of days you type in, forever, or not at all. The default is 100 days.
+- **Problems are easy to report.** When something fails, Suisha says what to do where it knows the reason, and two buttons send the details to the developer: one opens a GitHub issue, the other needs no account.
 - English and Japanese.
 
 Suisha keeps no package catalog of its own. Everything comes from the package managers on your computer, so it shows exactly what they would.
@@ -162,7 +163,13 @@ Mac App Store apps are not part of Suisha's automatic updates: the App Store upd
 
 ### Passwords on macOS
 
-Homebrew needs no administrator password for most apps. A few casks run an installer that needs one; when you update or install such an app from the window, macOS shows a password dialog from Suisha (Homebrew asks through `sudo -A`). The password goes straight to `sudo`; Suisha does not keep it. Scheduled updates never ask, so such an app is reported as failed in the history until you update it from the window.
+Homebrew needs no administrator password for most apps. It needs one for casks that run an installer, and for apps in `/Applications` that belong to another user (often `root`, when the app was first installed some other way). When you update or install such an app from the window, macOS shows a password dialog from Suisha (Homebrew asks through `sudo -A`). The password goes straight to `sudo`; Suisha does not keep it.
+
+Scheduled updates never ask. They leave such apps out, update everything else, and tell you once, in a notification and in the history, which apps are waiting. Update those from the window.
+
+### Letting Suisha update apps on macOS
+
+macOS does not let one app change another unless you allow it. For an app that belongs to another user, Homebrew cannot work around that, and the update stops with "does not have App Management permissions". Suisha then explains what happened and shows **Open System Settings**. In **System Settings → Privacy & Security → App Management**, turn Suisha on (macOS may ask to quit and reopen Suisha), then update again.
 
 `mas` needs administrator rights to install and update App Store apps and asks for the password in a terminal, which a window cannot answer. So Suisha leaves installing and updating to the App Store itself: **Open in App Store** opens the app's page and **Open App Store** opens the Updates page.
 
@@ -189,6 +196,19 @@ Flatpak and Homebrew work without administrator rights.
 ![The button in the top right corner, with a new version of Suisha available](docs/suisha-update.png)
 
 To know about new versions, the window asks GitHub for Suisha's latest release when it starts and every 6 hours while it is open; the command asks only when you run `suisha self-update`. Only the public release information is requested; nothing about you or your computer is sent.
+
+## Reporting a problem
+
+When an install, removal or update fails, the message at the bottom of the window has two buttons. Failed entries in the history have them too.
+
+- **Report on GitHub** opens a new issue with the output filled in. You need a GitHub account, and the issue is public.
+- **Report without an account** shows you the report, lets you change or shorten it, and sends it when you press **Send**. Add an email address if you would like an answer.
+
+Before anything is shown or sent, Suisha replaces your home folder with `~` and your user name with `<user>`. A report holds what was being done, the end of the command's output, the Suisha version, the system (macOS or Linux), the package managers found, the language and the time. Nothing else.
+
+A report sent without an account goes to `https://suisha-report.takumi.ca/report`, a small script whose source is in [`server/report/`](server/report/). It files the report in a private issue list that only the developer reads. It keeps no copy and does not store your address.
+
+**Report a problem** and **Send a request** in the sidebar open a GitHub issue, for anything that is not a failed operation.
 
 ## The saved app list
 
@@ -254,6 +274,7 @@ Tests:
 ```sh
 npm run check                  # type-check the interface
 cargo test --workspace         # parsers, scheduling (systemd and launchd), setup files, the command line, input checks
+node --test server/report/worker.test.js   # the script that receives reports sent without an account
 ```
 
 Suisha is built with [Tauri](https://tauri.app/) (Rust) and [Svelte](https://svelte.dev/).

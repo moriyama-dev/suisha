@@ -144,6 +144,10 @@ pub struct HistoryEntry {
     pub success: bool,
     #[serde(default)]
     pub message: String,
+    /// A known reason for a failure ("app-management", "needs-password"),
+    /// which the window explains in plain words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hint: String,
 }
 
 /// A ceiling on the file size, whatever the period: hourly automatic updates
@@ -325,6 +329,7 @@ mod tests {
             packages: vec![],
             success: true,
             message: String::new(),
+            hint: String::new(),
         })
         .unwrap()
     }

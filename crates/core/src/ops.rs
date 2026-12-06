@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::exec::run_streaming;
-use crate::managers::Step;
+use crate::managers::{Step, brew};
 use crate::model::ManagerId;
 use crate::store::{self, HistoryEntry};
 
@@ -16,6 +16,8 @@ pub struct StepOutcome {
     /// The password dialog was dismissed.
     pub cancelled: bool,
     pub message: String,
+    /// A known reason for the failure, or empty (see `brew::failure_hint`).
+    pub hint: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -62,6 +64,10 @@ pub fn execute(
         let is_pkexec = step.program.file_name().is_some_and(|n| n == "pkexec");
         let cancelled = is_pkexec && matches!(out.code, Some(126));
         cancelled_any |= cancelled;
+        let from_brew = step
+            .managers
+            .iter()
+            .any(|m| matches!(m, ManagerId::Brew | ManagerId::BrewCask));
         outcomes.push(StepOutcome {
             managers: step.managers.clone(),
             packages: step.packages.clone(),
@@ -73,6 +79,11 @@ pub fn execute(
                 "cancelled".into()
             } else {
                 out.tail()
+            },
+            hint: if out.success || !from_brew {
+                String::new()
+            } else {
+                brew::failure_hint(&format!("{}\n{}", out.stdout, out.stderr)).into()
             },
         });
     }
@@ -89,6 +100,7 @@ pub fn execute(
                 packages: o.packages.clone(),
                 success: o.success,
                 message: o.message.clone(),
+                hint: o.hint.clone(),
             })
             .collect();
         store::append_history(&entries);

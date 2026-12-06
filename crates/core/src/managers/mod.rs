@@ -586,6 +586,11 @@ pub fn plan_update_all(
             packages: vec![],
         });
         for m in &brew_managers {
+            // With nobody there, the casks are planned once `brew update`
+            // has run (`plan_unattended_casks`).
+            if !interactive && *m == ManagerId::BrewCask {
+                continue;
+            }
             let kind = if *m == ManagerId::Brew {
                 "--formula"
             } else {
@@ -610,6 +615,100 @@ pub fn plan_update_all(
         }
     }
     Ok(steps)
+}
+
+/// What an update with nobody present does with the casks.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UnattendedCasks {
+    /// The upgrade to run, if any cask can be upgraded.
+    pub step: Option<Step>,
+    /// Outdated casks left out, because upgrading them asks for an
+    /// administrator password.
+    pub skipped: Vec<Package>,
+}
+
+/// Split the outdated casks into those that upgrade on their own and those
+/// that need a password.
+fn split_casks(
+    brew: PathBuf,
+    outdated: Vec<Package>,
+    installs: &[brew::CaskInstall],
+    uid: u32,
+    owner_of: &dyn Fn(&std::path::Path) -> Option<u32>,
+) -> UnattendedCasks {
+    let needs = |p: &Package| {
+        installs
+            .iter()
+            .find(|c| c.token == p.id)
+            .is_some_and(|c| brew::needs_password(c, uid, owner_of))
+    };
+    let (skipped, ready): (Vec<Package>, Vec<Package>) = outdated.into_iter().partition(needs);
+    let mut args = strings(&["upgrade", "--cask"]);
+    // Named one by one only when some are left out, so the history keeps
+    // saying "everything" otherwise.
+    let packages: Vec<String> = if skipped.is_empty() {
+        Vec::new()
+    } else {
+        ready.iter().map(|p| p.id.clone()).collect()
+    };
+    args.extend(packages.iter().cloned());
+    UnattendedCasks {
+        step: (!ready.is_empty()).then(|| Step {
+            managers: vec![ManagerId::BrewCask],
+            program: brew,
+            args,
+            packages,
+        }),
+        skipped,
+    }
+}
+
+/// The owner of an app folder; nothing for a link or a missing app (Homebrew
+/// then simply moves the new app in).
+fn app_owner(path: &std::path::Path) -> Option<u32> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    meta.is_dir().then(|| meta.uid())
+}
+
+/// The cask upgrade for a scheduled run, planned after `brew update`. A
+/// timer has nobody to type a password, so casks that would ask for one are
+/// left for the window: trying them anyway downloads the app and fails,
+/// every time the timer fires.
+pub fn plan_unattended_casks() -> Result<UnattendedCasks, String> {
+    let brew = bin(ManagerId::BrewCask)?;
+    let outdated: Vec<Package> = updates(ManagerId::BrewCask)?
+        .into_iter()
+        .filter(|p| valid_package_id(&p.id))
+        .collect();
+    if outdated.is_empty() {
+        return Ok(UnattendedCasks::default());
+    }
+    let everything = |brew: PathBuf| UnattendedCasks {
+        step: Some(Step {
+            managers: vec![ManagerId::BrewCask],
+            program: brew,
+            args: strings(&["upgrade", "--cask"]),
+            packages: vec![],
+        }),
+        skipped: vec![],
+    };
+    // `sudo` without a password is set up: nothing needs to be left out.
+    if let Some(sudo) = find_bin("sudo")
+        && run(&sudo, &["-n", "true"], Duration::from_secs(20)).success
+    {
+        return Ok(everything(brew));
+    }
+    let mut args = vec!["info", "--cask", "--json=v2"];
+    args.extend(outdated.iter().map(|p| p.id.as_str()));
+    let info = run(&brew, &args, READ_TIMEOUT);
+    if !info.success {
+        // Without the details, try them all as before.
+        return Ok(everything(brew));
+    }
+    let installs = brew::parse_cask_installs(&info.stdout);
+    let uid = rustix::process::getuid().as_raw();
+    Ok(split_casks(brew, outdated, &installs, uid, &app_owner))
 }
 
 /// Fetch fresh package information where that needs no password (`brew update`).
@@ -668,6 +767,51 @@ mod tests {
             assert!(binary(ManagerId::Apt).is_none());
             assert!(binary(ManagerId::Snap).is_none());
         }
+    }
+
+    #[test]
+    fn unattended_casks_leave_out_those_that_ask_for_a_password() {
+        let outdated = |ids: &[&str]| -> Vec<Package> {
+            ids.iter()
+                .map(|id| Package::new(ManagerId::BrewCask, *id))
+                .collect()
+        };
+        let installs = vec![
+            brew::CaskInstall {
+                token: "whatsapp".into(),
+                apps: vec![PathBuf::from("/Applications/WhatsApp.app")],
+                pkg: false,
+            },
+            brew::CaskInstall {
+                token: "firefox".into(),
+                apps: vec![PathBuf::from("/Applications/Firefox.app")],
+                pkg: false,
+            },
+        ];
+        let owner = |p: &std::path::Path| Some(if p.ends_with("WhatsApp.app") { 0 } else { 501 });
+        let brew = PathBuf::from("/opt/homebrew/bin/brew");
+
+        let mixed = split_casks(
+            brew.clone(),
+            outdated(&["firefox", "whatsapp"]),
+            &installs,
+            501,
+            &owner,
+        );
+        let step = mixed.step.expect("firefox can be upgraded");
+        assert_eq!(step.args, vec!["upgrade", "--cask", "firefox"]);
+        assert_eq!(step.packages, vec!["firefox"]);
+        assert_eq!(mixed.skipped[0].id, "whatsapp");
+
+        // Nothing left out: the plain "upgrade everything".
+        let all = split_casks(brew.clone(), outdated(&["firefox"]), &installs, 501, &owner);
+        assert_eq!(all.step.unwrap().args, vec!["upgrade", "--cask"]);
+        assert!(all.skipped.is_empty());
+
+        // Only casks that need a password: nothing to run.
+        let none = split_casks(brew, outdated(&["whatsapp"]), &installs, 501, &owner);
+        assert!(none.step.is_none());
+        assert_eq!(none.skipped.len(), 1);
     }
 
     #[test]

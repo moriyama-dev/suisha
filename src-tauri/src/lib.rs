@@ -10,7 +10,7 @@ use suisha_core::managers::{self, Action};
 use suisha_core::model::{ManagerId, Package, PackageRef};
 use suisha_core::ops::{self, OpResult};
 use suisha_core::store::{self, HistoryEntry, Settings};
-use suisha_core::{exec, privileged, schedule, self_update, setup_file, system};
+use suisha_core::{exec, privileged, report, schedule, self_update, setup_file, system};
 
 /// Only one change (install, remove, update) runs at a time.
 static BUSY: AtomicBool = AtomicBool::new(false);
@@ -121,10 +121,35 @@ async fn run_action(
     .await
 }
 
+/// Development builds only: an update that fails the way a cask does when
+/// macOS has not allowed Suisha to change other apps, to look at how the
+/// window explains a failure and offers to report it.
+fn demo_failure(app: &AppHandle) -> OpResult {
+    let output = "$ brew upgrade --cask\n==> Upgrading whatsapp\n  26.46.17 -> 26.48.23\nWarning: Temporary files retained at:\n/private/tmp/cask-whatsapp-20261205-72366-818klh\nError: whatsapp: Cannot upgrade '/Applications/WhatsApp.app' because your terminal does not have App Management permissions.\nmacOS prevents modifying apps without these permissions, even when using `sudo`.\n==> Purging files for version 26.48.23 of Cask whatsapp";
+    for line in output.lines() {
+        let _ = app.emit("op-log", line.to_string());
+    }
+    OpResult {
+        success: false,
+        cancelled: false,
+        steps: vec![ops::StepOutcome {
+            managers: vec![ManagerId::BrewCask],
+            packages: vec!["whatsapp".into()],
+            success: false,
+            cancelled: false,
+            message: output.lines().skip(5).collect::<Vec<_>>().join("\n"),
+            hint: managers::brew::failure_hint(output).into(),
+        }],
+    }
+}
+
 #[tauri::command]
 async fn update_all(app: AppHandle, managers: Vec<ManagerId>) -> Result<OpResult, String> {
     blocking(move || {
         let _guard = BusyGuard::take()?;
+        if demo() {
+            return Ok(demo_failure(&app));
+        }
         let steps = managers::plan_update_all(&managers, true, true)?;
         Ok(run_steps(&app, &steps, "update-all"))
     })
@@ -336,6 +361,39 @@ fn set_history_keep_days(days: Option<u32>) -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// macOS: open System Settings at Privacy & Security → App Management,
+/// where the person lets Suisha update apps that belong to another user.
+#[tauri::command]
+async fn open_app_management() -> Result<(), String> {
+    blocking(|| {
+        if !cfg!(target_os = "macos") {
+            return Err("Only on macOS".into());
+        }
+        let open = exec::find_bin("open").ok_or("open was not found")?;
+        let out = exec::run(
+            &open,
+            &["x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"],
+            std::time::Duration::from_secs(20),
+        );
+        if out.success { Ok(()) } else { Err(out.tail()) }
+    })
+    .await
+}
+
+/// The text of a problem report as it would be sent: the home folder and
+/// the user name are taken out.
+#[tauri::command]
+fn redact_report(text: String) -> String {
+    report::redact(&text)
+}
+
+/// Send a problem report the person has read and agreed to send. Returns
+/// the number it was filed under.
+#[tauri::command]
+async fn send_report(report: report::Report) -> Result<String, String> {
+    blocking(move || report::send(&report)).await
+}
+
 /// macOS: the password dialog Homebrew uses (through `sudo -A`) for apps
 /// whose installer needs administrator rights. Written next to the settings,
 /// readable only by this user.
@@ -416,6 +474,9 @@ pub fn run() {
             add_flathub,
             restart_app,
             get_history,
+            open_app_management,
+            redact_report,
+            send_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

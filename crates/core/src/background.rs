@@ -115,6 +115,73 @@ fn keep_startup_agent(settings: &store::Settings) {
     }
 }
 
+fn password_texts(lang: &str, names: &[String]) -> (String, String) {
+    let names = names.join(", ");
+    if lang == "ja" {
+        (
+            "パスワードが必要な更新があります".into(),
+            format!(
+                "{names} は、管理者のパスワードが必要なため、自動では更新できません。Suisha を開いて更新してください。"
+            ),
+        )
+    } else {
+        (
+            "Some updates need your password".into(),
+            format!(
+                "{names} cannot be updated automatically, because an administrator password is needed. Open Suisha to update."
+            ),
+        )
+    }
+}
+
+fn password_casks_path() -> PathBuf {
+    store::data_dir().join("password-casks.json")
+}
+
+/// The names in `current` that were not in `known`. Both hold "name version".
+fn newly_waiting(known: &[String], current: &[String]) -> Vec<String> {
+    current
+        .iter()
+        .filter(|c| !known.contains(c))
+        .filter_map(|c| c.split(' ').next())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Remember which casks wait for a password, and write the new ones to the
+/// history. An hourly timer would otherwise repeat the same line and the
+/// same notification every hour. Returns the names that are new.
+fn note_password_casks(skipped: &[crate::model::Package]) -> Vec<String> {
+    let path = password_casks_path();
+    let known: Vec<String> = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let current: Vec<String> = skipped
+        .iter()
+        .map(|p| format!("{} {}", p.id, p.new_version))
+        .collect();
+    if current != known
+        && let Ok(text) = serde_json::to_string(&current)
+    {
+        let _ = fs::create_dir_all(store::data_dir()).and_then(|_| fs::write(&path, text));
+    }
+    let new = newly_waiting(&known, &current);
+    if !new.is_empty() {
+        store::append_history(&[store::HistoryEntry {
+            time: store::now(),
+            trigger: "scheduled".into(),
+            action: "update-all".into(),
+            managers: vec![ManagerId::BrewCask],
+            packages: new.clone(),
+            success: false,
+            message: "history.caskNeedsPassword".into(),
+            hint: "needs-password".into(),
+        }]);
+    }
+    new
+}
+
 pub fn auto_update() -> i32 {
     let settings = store::load_settings();
     keep_startup_agent(&settings);
@@ -161,6 +228,7 @@ pub fn auto_update() -> i32 {
             } else {
                 "auto.noHelpers".into()
             },
+            hint: String::new(),
         }]);
     }
 
@@ -176,13 +244,44 @@ pub fn auto_update() -> i32 {
                 packages: vec![],
                 success: false,
                 message: e,
+                hint: String::new(),
             }]);
             return 1;
         }
     };
-    let result = ops::execute(&steps, "scheduled", "update-all", &mut |line| {
+    let mut result = ops::execute(&steps, "scheduled", "update-all", &mut |line| {
         println!("{line}");
     });
+    // Casks come last: which of them can be upgraded without a password is
+    // only known once `brew update` has run.
+    let mut need_password = Vec::new();
+    if chosen.contains(&ManagerId::BrewCask) {
+        match managers::plan_unattended_casks() {
+            Ok(casks) => {
+                if let Some(step) = casks.step {
+                    let upgraded = ops::execute(&[step], "scheduled", "update-all", &mut |line| {
+                        println!("{line}");
+                    });
+                    result.success &= upgraded.success;
+                    result.steps.extend(upgraded.steps);
+                }
+                need_password = note_password_casks(&casks.skipped);
+            }
+            Err(e) => {
+                store::append_history(&[store::HistoryEntry {
+                    time: store::now(),
+                    trigger: "scheduled".into(),
+                    action: "update-all".into(),
+                    managers: vec![ManagerId::BrewCask],
+                    packages: vec![],
+                    success: false,
+                    message: e,
+                    hint: String::new(),
+                }]);
+                result.success = false;
+            }
+        }
+    }
     let after = pending(&chosen);
     let installed = before.difference(&after).count();
     // For the journal (`journalctl --user -u suisha-auto-update`).
@@ -196,6 +295,9 @@ pub fn auto_update() -> i32 {
         let t = texts(&settings.language);
         if !result.success || !skipped_admin.is_empty() {
             notify(t[2], t[3]);
+        } else if !need_password.is_empty() {
+            let (title, body) = password_texts(&settings.language, &need_password);
+            notify(&title, &body);
         } else if installed > 0 {
             notify(t[0], &format!("{installed}{}", t[1]));
         }
@@ -336,6 +438,7 @@ pub fn self_update() -> i32 {
                 .find(|o| !o.success)
                 .map(|o| o.tail())
                 .unwrap_or_default(),
+            hint: String::new(),
         }]);
     }
     if after != before && success {
@@ -408,6 +511,25 @@ pub fn self_check() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn password_casks_are_announced_once_per_version() {
+        let known = vec!["whatsapp 26.48.23".to_string()];
+        let same = vec!["whatsapp 26.48.23".to_string()];
+        assert!(newly_waiting(&known, &same).is_empty());
+        let newer = vec!["whatsapp 26.49.1".to_string(), "zoom 7.1".to_string()];
+        assert_eq!(newly_waiting(&known, &newer), vec!["whatsapp", "zoom"]);
+        assert!(
+            password_texts("en", &["whatsapp".into()])
+                .1
+                .starts_with("whatsapp cannot")
+        );
+        assert!(
+            password_texts("ja", &["whatsapp".into()])
+                .1
+                .starts_with("whatsapp は")
+        );
+    }
 
     #[test]
     fn says_how_many_updates_wait() {

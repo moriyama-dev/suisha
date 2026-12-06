@@ -8,6 +8,7 @@ pub mod managers;
 pub mod model;
 pub mod ops;
 pub mod privileged;
+pub mod report;
 pub mod schedule;
 pub mod self_update;
 pub mod setup_file;

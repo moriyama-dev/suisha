@@ -213,6 +213,36 @@ const en = {
   'op.hideLog': 'Hide details',
   'op.password': 'If the system asks for your password, enter it to continue.',
 
+  'hint.app-management':
+    'macOS did not let Suisha change this app. In System Settings → Privacy & Security → App Management, turn Suisha on, then update again. macOS may ask to quit and reopen Suisha first.',
+  'hint.needs-password':
+    'This update needs an administrator password, so it cannot run on its own. Update it from the Updates page: Suisha then asks for the password.',
+  'hint.openSettings': 'Open System Settings',
+  'history.caskNeedsPassword':
+    'Updating these apps needs an administrator password, so automatic updates leave them out. Update them from the Updates page.',
+
+  'report.lead': 'Tell the developer about this:',
+  'report.github': 'Report on GitHub',
+  'report.githubTitle': 'Opens a new issue with these details filled in. Needs a GitHub account.',
+  'report.direct': 'Report without an account',
+  'report.directTitle': 'Sends these details straight to the developer. No account is needed.',
+  'report.dialogTitle': 'Send this report to the developer',
+  'report.dialogText':
+    'What you see here is everything that is sent. Your home folder and user name are already replaced; delete any line you would rather not send. Nothing is sent until you press Send.',
+  'report.details': 'Details',
+  'report.note': 'Anything to add? (optional)',
+  'report.notePlaceholder': 'What were you doing? What did you expect to happen?',
+  'report.contact': 'Email address, if you would like an answer (optional)',
+  'report.contactNote': 'Without it, the developer cannot write back to you.',
+  'report.send': 'Send',
+  'report.sending': 'Sending…',
+  'report.sent': 'Sent. Thank you. Reference number: {id}',
+  'report.sentNoId': 'Sent. Thank you.',
+  'report.offline': 'The report could not be sent. Check the internet connection and try again.',
+  'report.tooMany': 'Too many reports arrived in a short time. Try again in a few minutes.',
+  'report.failed': 'The report could not be sent ({message}). Try again later, or report on GitHub.',
+  'report.empty': 'There is nothing to send.',
+
   'common.noManagersMac':
     'No supported package manager was found. Suisha works with Homebrew (install it from brew.sh) and, through the mas tool, the Mac App Store.',
   'auto.explainMac':
@@ -457,6 +487,36 @@ const ja: Record<Key, string> = {
   'op.showLog': '詳細を表示',
   'op.hideLog': '詳細を隠す',
   'op.password': 'パスワードを求められたら、入力すると続きが始まります。',
+
+  'hint.app-management':
+    'macOS が、Suisha にこのアプリの変更を許可していません。「システム設定 → プライバシーとセキュリティ → アプリ管理」で Suisha をオンにしてから、もう一度更新してください。先に Suisha の再起動を求められることがあります。',
+  'hint.needs-password':
+    'この更新には管理者のパスワードが必要なため、自動では実行できません。「更新」の画面から更新すると、パスワードの入力画面が出ます。',
+  'hint.openSettings': 'システム設定を開く',
+  'history.caskNeedsPassword':
+    'これらのアプリは、更新に管理者のパスワードが必要なため、自動更新では扱いません。「更新」の画面から更新してください。',
+
+  'report.lead': 'この問題を開発者に知らせる：',
+  'report.github': 'GitHub で報告',
+  'report.githubTitle': '内容が入った Issue の画面を開きます。GitHub のアカウントが必要です。',
+  'report.direct': 'アカウントなしで報告',
+  'report.directTitle': 'この内容を開発者に直接送ります。アカウントは要りません。',
+  'report.dialogTitle': 'この報告を開発者に送る',
+  'report.dialogText':
+    '送るのは、ここに見えている内容だけです。ホームフォルダーとユーザー名は置き換えてあります。送りたくない行は消してください。「送信」を押すまで、何も送りません。',
+  'report.details': '詳細',
+  'report.note': '補足（任意）',
+  'report.notePlaceholder': '何をしていたか、どうなると思っていたか、など',
+  'report.contact': '返事がほしいときは、メールアドレス（任意）',
+  'report.contactNote': '書かない場合、開発者から返事はできません。',
+  'report.send': '送信',
+  'report.sending': '送信しています…',
+  'report.sent': '送信しました。ありがとうございます。受付番号：{id}',
+  'report.sentNoId': '送信しました。ありがとうございます。',
+  'report.offline': '報告を送れませんでした。インターネットの接続を確かめて、もう一度試してください。',
+  'report.tooMany': '短い時間に報告が集中しています。数分おいて、もう一度試してください。',
+  'report.failed': '報告を送れませんでした（{message}）。時間をおいて試すか、GitHub で報告してください。',
+  'report.empty': '送る内容がありません。',
 
   'common.noManagersMac':
     '対応しているパッケージマネージャーが見つかりません。Suisha が扱えるのは Homebrew（brew.sh から入れられます）と、mas というツールを通した Mac App Store です。',

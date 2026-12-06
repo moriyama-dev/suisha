@@ -42,6 +42,20 @@ export interface StepOutcome {
   success: boolean;
   cancelled: boolean;
   message: string;
+  /** A known reason for the failure, or empty. */
+  hint: Hint;
+}
+
+/** Reasons for a failure that the window explains in plain words. */
+export type Hint = '' | 'app-management' | 'needs-password';
+
+/** A problem report, as the person saw it before sending. */
+export interface Report {
+  title: string;
+  body: string;
+  note: string;
+  contact: string;
+  language: string;
 }
 
 export interface OpResult {
@@ -81,6 +95,7 @@ export interface HistoryEntry {
   packages: string[];
   success: boolean;
   message: string;
+  hint?: Hint;
 }
 
 export interface SelfUpdate {
@@ -159,4 +174,7 @@ export const api = {
   cleanUp: () => invoke<OpResult>('clean_up'),
   addFlathub: () => invoke<OpResult>('add_flathub'),
   restartApp: () => invoke<void>('restart_app'),
+  openAppManagement: () => invoke<void>('open_app_management'),
+  redactReport: (text: string) => invoke<string>('redact_report', { text }),
+  sendReport: (report: Report) => invoke<string>('send_report', { report }),
 };

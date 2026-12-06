@@ -1,6 +1,7 @@
 //! Homebrew formulae and casks.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -102,9 +103,165 @@ pub fn parse_search(out: &str, manager: ManagerId) -> Vec<Package> {
         .collect()
 }
 
+/// How a cask puts its app on the Mac, as far as upgrading it is concerned.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CaskInstall {
+    pub token: String,
+    /// Where its apps are (`/Applications/Name.app`).
+    pub apps: Vec<PathBuf>,
+    /// It runs an installer package, which always needs an administrator.
+    pub pkg: bool,
+}
+
+const APP_DIR: &str = "/Applications";
+
+fn app_path(artifact: &Value) -> Option<PathBuf> {
+    let names = artifact.get("app")?.as_array()?;
+    // Newer Homebrew gives the full path; older versions give the target
+    // name inside the list, or only the name of the app in the download.
+    let target = artifact
+        .get("target")
+        .and_then(Value::as_str)
+        .or_else(|| {
+            names
+                .iter()
+                .find_map(|n| n.get("target").and_then(Value::as_str))
+        })
+        .or_else(|| names.iter().find_map(Value::as_str))?;
+    let path = Path::new(target);
+    Some(if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        Path::new(APP_DIR).join(path.file_name()?)
+    })
+}
+
+/// `brew info --cask --json=v2 <casks>`
+pub fn parse_cask_installs(out: &str) -> Vec<CaskInstall> {
+    let Ok(json) = serde_json::from_str::<Value>(out) else {
+        return Vec::new();
+    };
+    let Some(casks) = json.get("casks").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    casks
+        .iter()
+        .filter_map(|cask| {
+            let token = cask.get("token").and_then(Value::as_str)?.to_string();
+            let artifacts = cask.get("artifacts").and_then(Value::as_array);
+            let artifacts = artifacts.map(Vec::as_slice).unwrap_or_default();
+            Some(CaskInstall {
+                token,
+                apps: artifacts.iter().filter_map(app_path).collect(),
+                pkg: artifacts.iter().any(|a| a.get("pkg").is_some()),
+            })
+        })
+        .collect()
+}
+
+/// Whether upgrading this cask asks for an administrator password. Homebrew
+/// uses `sudo` for installer packages, and for an app in `/Applications`
+/// that belongs to another user (often root).
+pub fn needs_password(
+    cask: &CaskInstall,
+    uid: u32,
+    owner_of: &dyn Fn(&Path) -> Option<u32>,
+) -> bool {
+    cask.pkg
+        || cask
+            .apps
+            .iter()
+            .any(|app| owner_of(app).is_some_and(|owner| owner != uid))
+}
+
+/// A known reason in the output of a failed `brew` command, as a short word
+/// the window and the history can explain.
+pub fn failure_hint(output: &str) -> &'static str {
+    if output.contains("does not have App Management permissions") {
+        // macOS did not let Suisha change another app.
+        "app-management"
+    } else if output.contains("sudo: a terminal is required to read the password")
+        || output.contains("sudo: a password is required")
+    {
+        // Nobody was there to type the administrator password.
+        "needs-password"
+    } else {
+        ""
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cask_installs() {
+        // From Homebrew 7.0: the app's full path is in "target".
+        let out = r#"{"formulae":[],"casks":[
+          {"token":"whatsapp","artifacts":[{"app":["WhatsApp.app"],"target":"/Applications/WhatsApp.app"},{"zap":[{"trash":["~/Library/Caches/WhatsApp"]}]}]},
+          {"token":"zoom","artifacts":[{"pkg":["zoomusInstallerFull.pkg"]},{"postflight_steps":[{"steps":[]}]}]},
+          {"token":"older","artifacts":[{"app":["Download Name.app",{"target":"Older.app"}]},{"app":["Plain.app"]}]}]}"#;
+        let list = parse_cask_installs(out);
+        assert_eq!(list.len(), 3);
+        assert_eq!(
+            list[0].apps,
+            vec![PathBuf::from("/Applications/WhatsApp.app")]
+        );
+        assert!(!list[0].pkg);
+        assert!(list[1].pkg && list[1].apps.is_empty());
+        assert_eq!(
+            list[2].apps,
+            vec![
+                PathBuf::from("/Applications/Older.app"),
+                PathBuf::from("/Applications/Plain.app")
+            ]
+        );
+        assert!(parse_cask_installs("not json").is_empty());
+    }
+
+    #[test]
+    fn password_is_needed_for_packages_and_other_owners() {
+        let owner = |p: &Path| match p.to_str() {
+            Some("/Applications/Root.app") => Some(0),
+            Some("/Applications/Mine.app") => Some(501),
+            _ => None,
+        };
+        let cask = |app: &str, pkg: bool| CaskInstall {
+            token: "x".into(),
+            apps: vec![PathBuf::from(app)],
+            pkg,
+        };
+        assert!(needs_password(
+            &cask("/Applications/Root.app", false),
+            501,
+            &owner
+        ));
+        assert!(!needs_password(
+            &cask("/Applications/Mine.app", false),
+            501,
+            &owner
+        ));
+        // Not installed there (or a link): Homebrew just moves the new app in.
+        assert!(!needs_password(
+            &cask("/Applications/Gone.app", false),
+            501,
+            &owner
+        ));
+        assert!(needs_password(
+            &cask("/Applications/Mine.app", true),
+            501,
+            &owner
+        ));
+    }
+
+    #[test]
+    fn failure_hints() {
+        let denied = "Error: whatsapp: Cannot upgrade '/Applications/WhatsApp.app' because your terminal does not have App Management permissions.\nmacOS prevents modifying apps without these permissions, even when using `sudo`.";
+        assert_eq!(failure_hint(denied), "app-management");
+        let no_terminal = "Error: whatsapp: Failure while executing; `/usr/bin/sudo -E -- touch /Applications/WhatsApp.app/.homebrew-write-test` exited with 1. Here's the output:\nsudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper\nsudo: a password is required";
+        assert_eq!(failure_hint(no_terminal), "needs-password");
+        assert_eq!(failure_hint("curl: (56) Recv failure"), "");
+    }
 
     #[test]
     fn formulae_and_casks() {
