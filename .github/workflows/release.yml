@@ -76,6 +76,7 @@ jobs:
         run: |
           npm run check
           cargo test --locked --workspace
+          node --test server/report/worker.test.js
       # Two packages: the window (suisha) and the command it is built on
       # (suisha-cli), which servers install on its own
       - name: Build the packages

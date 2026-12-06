@@ -31,6 +31,7 @@ jobs:
         run: |
           npm run check
           cargo test --locked --workspace
+          node --test server/report/worker.test.js
       - name: Check the root helpers
         run: |
           cd packaging/linux
