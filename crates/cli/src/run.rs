@@ -81,10 +81,14 @@ pub fn sudo_login() -> Result<(), String> {
     }
 }
 
-fn uses_sudo(steps: &[Step]) -> bool {
-    steps
-        .iter()
-        .any(|s| s.program.file_name().is_some_and(|n| n == "sudo"))
+/// Whether a step runs `sudo` in a way that may ask for the password.
+/// `sudo -n` runs what the user allowed without a password, and `sudo -v`
+/// would ask anyway (and fail without a terminal).
+fn asks_for_password(steps: &[Step]) -> bool {
+    steps.iter().any(|s| {
+        s.program.file_name().is_some_and(|n| n == "sudo")
+            && s.args.first().is_none_or(|a| a != "-n")
+    })
 }
 
 /// Show the commands, then ask. `Ok(false)` means they should not be run
@@ -108,7 +112,7 @@ pub fn prepare(args: &Args, steps: &[Step]) -> Result<bool, String> {
         say(args, tr!("Nothing was changed.", "何も変更していません。"));
         return Ok(false);
     }
-    if uses_sudo(steps) {
+    if asks_for_password(steps) {
         sudo_login()?;
     }
     Ok(true)
@@ -153,4 +157,36 @@ pub fn execute(args: &Args, steps: &[Step], action: &str) -> Result<i32, String>
     }
     let result = perform(args, steps, action);
     Ok(finish(args, &result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn step(program: &str, args: &[&str]) -> Step {
+        Step {
+            managers: vec![],
+            program: PathBuf::from(program),
+            args: args.iter().map(|a| a.to_string()).collect(),
+            packages: vec![],
+        }
+    }
+
+    #[test]
+    fn sudo_n_does_not_ask_for_a_password() {
+        let allowed = step(
+            "/usr/bin/sudo",
+            &["-n", "/usr/lib/suisha/suisha-auto-update"],
+        );
+        let flatpak = step("/usr/bin/flatpak", &["update", "-y"]);
+        assert!(!asks_for_password(&[allowed.clone(), flatpak.clone()]));
+
+        let asks = step(
+            "/usr/bin/sudo",
+            &["/usr/lib/suisha/suisha-root", "--apt-install", "git"],
+        );
+        assert!(asks_for_password(&[allowed, asks]));
+        assert!(!asks_for_password(&[flatpak]));
+    }
 }

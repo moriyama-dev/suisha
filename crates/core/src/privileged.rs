@@ -288,18 +288,27 @@ pub fn admin_steps(requests: &[AdminRequest]) -> Result<Vec<Step>, String> {
     }
 }
 
-/// The elevation for one of the two password-free helpers: asking for a
-/// password when someone is there, and only what was allowed otherwise.
+/// The elevation for one of the two password-free helpers. What the user
+/// allowed comes first, even when someone is there: `suisha update --yes`
+/// from a script or over SSH has no terminal for a password. Otherwise ask
+/// for one when someone is there.
 fn elevation_for(which: Helper, attended: bool) -> Result<Elevation, String> {
-    if attended {
-        interactive()
-    } else {
-        unattended(which).ok_or_else(|| {
-            format!(
-                "Running {} without a password has not been allowed.",
-                which.program()
-            )
-        })
+    choose_elevation(which, attended, unattended(which), interactive)
+}
+
+fn choose_elevation(
+    which: Helper,
+    attended: bool,
+    allowed: Option<Elevation>,
+    ask: impl FnOnce() -> Result<Elevation, String>,
+) -> Result<Elevation, String> {
+    match allowed {
+        Some(elevation) => Ok(elevation),
+        None if attended => ask(),
+        None => Err(format!(
+            "Running {} without a password has not been allowed.",
+            which.program()
+        )),
     }
 }
 
@@ -500,5 +509,26 @@ mod tests {
             PathBuf::from("/etc/sudoers.d/suisha-auto-update-1000")
         );
         assert!(!path.file_name().unwrap().to_string_lossy().contains('.'));
+    }
+
+    #[test]
+    fn what_was_allowed_comes_before_a_password() {
+        let sudo = PathBuf::from("/usr/bin/sudo");
+        let allowed = || Some(Elevation::SudoNoPrompt(sudo.clone()));
+        let ask = || Ok(Elevation::Sudo(sudo.clone()));
+        let never = || -> Result<Elevation, String> { panic!("asked for a password") };
+
+        // `suisha update --yes` over SSH: allowed, so no password is asked.
+        assert_eq!(
+            choose_elevation(Helper::AutoUpdate, true, allowed(), never),
+            Ok(Elevation::SudoNoPrompt(sudo.clone()))
+        );
+        // Not allowed, someone is there: ask.
+        assert_eq!(
+            choose_elevation(Helper::AutoUpdate, true, None, ask),
+            Ok(Elevation::Sudo(sudo.clone()))
+        );
+        // Not allowed, nobody is there: an error, never a prompt.
+        assert!(choose_elevation(Helper::SelfUpdate, false, None, never).is_err());
     }
 }
