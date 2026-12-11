@@ -61,6 +61,20 @@ export async function loadInfo() {
   }
 }
 
+/**
+ * Each package once. The lists are keyed by package, and a repeated key
+ * stops the whole list from showing (and the window from changing views).
+ */
+export function uniquePackages(list: Package[]): Package[] {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    const k = `${p.manager}/${p.scope}/${p.id}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 async function eachManager(
   list: ManagerId[],
   fetch: (m: ManagerId) => Promise<Package[]>,
@@ -70,7 +84,7 @@ async function eachManager(
   await Promise.all(
     list.map(async (m) => {
       try {
-        target[m] = await fetch(m);
+        target[m] = uniquePackages(await fetch(m));
         delete errors[m];
       } catch (e) {
         errors[m] = String(e);

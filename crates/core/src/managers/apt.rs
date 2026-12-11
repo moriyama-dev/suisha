@@ -64,12 +64,21 @@ pub fn installed_from(showmanual: &str, dpkg: &str) -> Vec<Package> {
 
 /// `apt list --upgradable`:
 /// `distro-info/noble-updates 1.7ubuntu0.1 amd64 [upgradable from: 1.7build1]`
+///
+/// On a computer with a second architecture (i386 for Steam, Wine or printer
+/// drivers), a package installed for both is listed once per architecture.
+/// Those copies must stay at the same version, so apt updates them together:
+/// they are listed once here.
 pub fn parse_upgradable(out: &str) -> Vec<Package> {
     let mut list = Vec::new();
+    let mut seen = HashSet::new();
     for line in lines(out) {
         let Some((name, rest)) = line.split_once('/') else {
             continue;
         };
+        if !seen.insert(name.trim().to_string()) {
+            continue;
+        }
         let mut words = rest.split_whitespace();
         let _suite = words.next();
         let Some(new_version) = words.next() else {
@@ -159,6 +168,17 @@ mod tests {
         assert_eq!(list[1].id, "distro-info");
         assert_eq!(list[1].version, "1.7build1");
         assert_eq!(list[1].new_version, "1.7ubuntu0.1");
+    }
+
+    #[test]
+    fn upgradable_lists_each_package_once_across_architectures() {
+        let out = "Listing...\n\
+            libc6/noble-updates 2.39-0ubuntu8.7 amd64 [upgradable from: 2.39-0ubuntu8.6]\n\
+            libc6/noble-updates 2.39-0ubuntu8.7 i386 [upgradable from: 2.39-0ubuntu8.6]\n\
+            gh/stable 2.83.2 amd64 [upgradable from: 2.83.1]\n";
+        let list = parse_upgradable(out);
+        let names: Vec<_> = list.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(names, vec!["libc6", "gh"]);
     }
 
     #[test]

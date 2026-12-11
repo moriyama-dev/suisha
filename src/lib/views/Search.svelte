@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, MANAGER_LABELS, toRef, type ManagerId, type Package } from '$lib/api';
   import { t } from '$lib/i18n.svelte';
-  import { isInstalled, managers, op, runOp } from '$lib/state.svelte';
+  import { isInstalled, managers, op, runOp, uniquePackages } from '$lib/state.svelte';
 
   let query = $state('');
   let searched = $state('');
@@ -14,7 +14,7 @@
     input?.focus();
   });
 
-  const key = (p: Package) => `${p.manager}/${p.id}`;
+  const key = (p: Package) => `${p.manager}/${p.scope}/${p.id}`;
   const groups = $derived(
     managers()
       .map((m) => ({ m, list: results[m] ?? [], error: errors[m] }))
@@ -36,7 +36,7 @@
       list.map(async (m) => {
         try {
           const r = await api.search(m, q);
-          if (searched === q) results[m] = r;
+          if (searched === q) results[m] = uniquePackages(r);
         } catch (err) {
           if (searched === q) errors[m] = String(err);
         } finally {

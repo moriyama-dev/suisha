@@ -13,7 +13,7 @@
   let reading = $state(false);
   const selected = new SvelteSet<string>();
 
-  const key = (e: PreviewEntry) => `${e.manager}/${e.id}`;
+  const key = (e: PreviewEntry) => `${e.manager}/${e.scope}/${e.id}`;
   const missing = $derived(preview?.entries.filter((e) => e.status === 'missing') ?? []);
 
   async function doExport() {
@@ -47,7 +47,11 @@
     preview = null;
     selected.clear();
     try {
-      preview = await api.readSetup(path);
+      const read = await api.readSetup(path);
+      // A file edited by hand may list a package twice; the list is keyed by package.
+      const seen = new Set<string>();
+      read.entries = read.entries.filter((e) => !seen.has(key(e)) && !!seen.add(key(e)));
+      preview = read;
       for (const e of preview.entries) if (e.status === 'missing') selected.add(key(e));
       if (!missing.length) importMsg = { cls: 'ok', text: t('setup.allPresent') };
     } catch (e) {
@@ -67,7 +71,7 @@
       Object.values(app.installed).flatMap((l) => (l ?? []).map((p) => `${p.manager}/${p.id}`)),
     );
     for (const e of preview.entries) {
-      if (e.status === 'missing' && installedNow.has(key(e))) {
+      if (e.status === 'missing' && installedNow.has(`${e.manager}/${e.id}`)) {
         e.status = 'installed';
         selected.delete(key(e));
       }
