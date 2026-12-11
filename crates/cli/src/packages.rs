@@ -419,8 +419,37 @@ pub fn update(args: &Args) -> Result<i32, String> {
     run::execute(args, &steps, "update")
 }
 
+/// Turn on or off removing unneeded packages after every update.
+fn set_auto_cleanup(args: &Args, enabled: bool) -> Result<i32, String> {
+    if managers::binary(ManagerId::Apt).is_none() {
+        return Err(tr!(
+            "Removing unneeded packages is for apt, which this computer does not have.",
+            "不要になったパッケージの削除は apt のためのものですが、このコンピューターには apt がありません。"
+        ));
+    }
+    suisha_core::schedule::save_apt_autoremove(enabled)?;
+    say(
+        args,
+        if enabled {
+            tr!(
+                "After every update, Suisha now removes the apt packages nothing needs any more.",
+                "更新のたびに、不要になった apt のパッケージも削除するようになりました。"
+            )
+        } else {
+            tr!(
+                "Updates now leave unneeded apt packages in place. Remove them with: suisha cleanup",
+                "更新では、不要になった apt のパッケージを削除しなくなりました。削除するには：suisha cleanup"
+            )
+        },
+    );
+    Ok(0)
+}
+
 /// Remove packages nothing needs any more (`apt autoremove`).
 pub fn cleanup(args: &Args) -> Result<i32, String> {
+    if let Some(enabled) = args.auto {
+        return set_auto_cleanup(args, enabled);
+    }
     let unneeded = suisha_core::system::status().unneeded;
     if unneeded.is_empty() {
         say(

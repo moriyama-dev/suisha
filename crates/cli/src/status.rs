@@ -35,6 +35,8 @@ struct Status {
     managers: Vec<ManagerStatus>,
     auto_update: schedule::Info,
     startup_check: autostart::Info,
+    /// Unneeded apt packages are removed after every update.
+    apt_autoremove: bool,
     system: SystemStatus,
 }
 
@@ -62,6 +64,7 @@ pub fn status(args: &Args) -> Result<i32, String> {
         managers: chosen(args)?.into_iter().map(manager_status).collect(),
         auto_update: schedule::info(),
         startup_check: autostart::info(),
+        apt_autoremove: store::load_settings().apt_autoremove,
         system: system::status(),
     };
     let failed = status.managers.iter().any(|m| m.error.is_some());
@@ -125,6 +128,25 @@ pub fn status(args: &Args) -> Result<i32, String> {
     println!("{}", tr!("Check at startup", "起動時の確認"));
     for line in autostart::lines(&status.startup_check) {
         println!("  {line}");
+    }
+
+    if managers::binary(ManagerId::Apt).is_some() {
+        println!();
+        println!("{}", tr!("Unneeded packages", "不要になったパッケージ"));
+        println!(
+            "  {}",
+            if status.apt_autoremove {
+                tr!(
+                    "Removed after every update (apt autoremove). Turn off: suisha cleanup --auto off",
+                    "更新のたびに削除します（apt autoremove）。止めるには：suisha cleanup --auto off"
+                )
+            } else {
+                tr!(
+                    "Left in place. Remove after every update: suisha cleanup --auto on",
+                    "削除しません。更新のたびに削除するには：suisha cleanup --auto on"
+                )
+            }
+        );
     }
 
     let system = &status.system;

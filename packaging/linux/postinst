@@ -5,6 +5,25 @@ for helper in suisha-root suisha-auto-update suisha-self-update suisha-auto-upda
     chmod 0755 "/usr/lib/suisha/$helper"
 done
 
+# Since 0.7.2 the automatic update may be told to keep unneeded packages
+# (--keep-unneeded). Entries written by older versions allow only the bare
+# command: add the second form, checked with visudo like the original.
+if [ "$1" = configure ]; then
+    for entry in /etc/sudoers.d/suisha-auto-update-*; do
+        [ -f "$entry" ] || continue
+        uid="${entry##*/suisha-auto-update-}"
+        case "$uid" in ""|*[!0-9]*) continue ;; esac
+        grep -q -- "--keep-unneeded" "$entry" && continue
+        tmp="$(mktemp)" || continue
+        cat "$entry" > "$tmp"
+        echo "#$uid ALL=(root) NOPASSWD: /usr/lib/suisha/suisha-auto-update --keep-unneeded" >> "$tmp"
+        if visudo -c -q -f "$tmp" >/dev/null 2>&1; then
+            install -o root -g root -m 0440 "$tmp" "$entry" || true
+        fi
+        rm -f "$tmp"
+    done
+fi
+
 # Register Suisha's apt repository, so that Suisha is updated like any other
 # package. An existing entry (for example one added by hand) is left alone.
 list=/etc/apt/sources.list.d/suisha.list

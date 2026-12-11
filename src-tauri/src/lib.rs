@@ -39,6 +39,12 @@ fn demo() -> bool {
     cfg!(debug_assertions) && std::env::var_os("SUISHA_DEV_DEMO").is_some()
 }
 
+/// The next minor version after this one, as the sample new version.
+fn demo_next_version() -> String {
+    let minor: u32 = env!("CARGO_PKG_VERSION_MINOR").parse().unwrap_or(0);
+    format!("{}.{}.0", env!("CARGO_PKG_VERSION_MAJOR"), minor + 1)
+}
+
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -87,7 +93,33 @@ async fn list_installed(manager: ManagerId) -> Result<Vec<Package>, String> {
 
 #[tauri::command]
 async fn list_updates(manager: ManagerId) -> Result<Vec<Package>, String> {
-    blocking(move || managers::updates(manager)).await
+    blocking(move || {
+        let mut list = managers::updates(manager)?;
+        if demo() && manager == ManagerId::Apt {
+            list.splice(0..0, demo_updates());
+        }
+        Ok(list)
+    })
+    .await
+}
+
+/// Development builds only: sample apt updates for the screenshots.
+fn demo_updates() -> Vec<Package> {
+    [
+        ("alsa-ucm-conf", "1.2.10-1ubuntu5.15", "1.2.10-1ubuntu5.16"),
+        ("distro-info-data", "0.60ubuntu0.4", "0.60ubuntu0.5"),
+        ("gh", "2.83.1", "2.83.2"),
+        ("tailscale", "1.90.6", "1.90.8"),
+        ("tzdata", "2025b-0ubuntu0.24.04", "2025c-0ubuntu0.24.04"),
+    ]
+    .into_iter()
+    .map(|(id, version, new_version)| {
+        let mut p = Package::new(ManagerId::Apt, id);
+        p.version = version.into();
+        p.new_version = new_version.into();
+        p
+    })
+    .collect()
 }
 
 #[tauri::command]
@@ -231,7 +263,7 @@ async fn check_self_update() -> Result<self_update::SelfUpdate, String> {
         if demo() {
             return Ok(self_update::SelfUpdate {
                 current: env!("CARGO_PKG_VERSION").into(),
-                latest: "0.5.0".into(),
+                latest: demo_next_version(),
                 available: true,
                 channel: if cfg!(target_os = "macos") {
                     "brew"
@@ -270,6 +302,12 @@ async fn set_self_update_auto(enabled: bool) -> Result<Settings, String> {
 #[tauri::command]
 async fn set_startup_check(enabled: bool) -> Result<Settings, String> {
     blocking(move || schedule::save_startup_check(enabled)).await
+}
+
+/// Turn on or off removing unneeded apt packages after every update.
+#[tauri::command]
+async fn set_apt_autoremove(enabled: bool) -> Result<Settings, String> {
+    blocking(move || schedule::save_apt_autoremove(enabled)).await
 }
 
 /// The person has read the note about the check at startup.
@@ -467,6 +505,7 @@ pub fn run() {
             update_self,
             set_self_update_auto,
             set_startup_check,
+            set_apt_autoremove,
             dismiss_startup_notice,
             set_history_keep_days,
             system_status,

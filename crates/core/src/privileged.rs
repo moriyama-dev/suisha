@@ -312,6 +312,20 @@ fn choose_elevation(
     }
 }
 
+/// The helper's flag that leaves unneeded packages in place. Without it, the
+/// helper runs `apt-get autoremove` after the update.
+pub const KEEP_UNNEEDED: &str = "--keep-unneeded";
+
+/// The command that updates every apt and snap package, and removes the
+/// packages nothing needs any more unless `autoremove` is off.
+fn update_all_command(helper: &Path, autoremove: bool) -> Vec<String> {
+    let mut command = vec![helper.to_string_lossy().into_owned()];
+    if !autoremove {
+        command.push(KEEP_UNNEEDED.into());
+    }
+    command
+}
+
 /// Update every apt and snap package. `attended` says whether someone can
 /// type a password.
 pub fn update_all_step(attended: bool) -> Result<Step, String> {
@@ -322,9 +336,10 @@ pub fn update_all_step(attended: bool) -> Result<Step, String> {
     let h = helper("suisha-auto-update")
         .ok_or("Updating apt and snap needs the suisha-cli package (its helper was not found).")?;
     let elevation = elevation_for(Helper::AutoUpdate, attended)?;
+    let autoremove = crate::store::load_settings().apt_autoremove;
     Ok(step(
         &elevation,
-        vec![h.to_string_lossy().into_owned()],
+        update_all_command(&h, autoremove),
         managers,
         vec![],
     ))
@@ -418,6 +433,20 @@ pub fn enable_linger() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_all_removes_unneeded_packages_unless_turned_off() {
+        let h = Path::new("/usr/lib/suisha/suisha-auto-update");
+        // No arguments: what every existing sudoers entry allows.
+        assert_eq!(
+            update_all_command(h, true),
+            vec!["/usr/lib/suisha/suisha-auto-update"]
+        );
+        assert_eq!(
+            update_all_command(h, false),
+            vec!["/usr/lib/suisha/suisha-auto-update", "--keep-unneeded"]
+        );
+    }
 
     fn pkexec() -> Elevation {
         Elevation::Pkexec("/usr/bin/pkexec".into())

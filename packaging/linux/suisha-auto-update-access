@@ -90,6 +90,10 @@ if [ "$via" = sudo ]; then
 # Remove with: suisha schedule off (or delete this file).
 #$uid ALL=(root) NOPASSWD: /usr/lib/suisha/suisha-$kind ""
 SUDOERS
+    if [ "$kind" = auto-update ]; then
+        # The same update, leaving unneeded packages in place.
+        echo "#$uid ALL=(root) NOPASSWD: /usr/lib/suisha/suisha-auto-update --keep-unneeded" >> "$tmp"
+    fi
     # A broken file in /etc/sudoers.d locks everyone out of sudo, so it is
     # checked before it is put there.
     if ! visudo -c -q -f "$tmp"; then

@@ -1,5 +1,7 @@
 #!/bin/sh
-# Updates every apt and snap package. Takes no arguments.
+# Updates every apt and snap package, then removes the apt packages nothing
+# needs any more (apt-get autoremove). With --keep-unneeded, those are left
+# in place. Takes no other arguments.
 # Run through pkexec (polkit action dev.moriyama.suisha.auto-update) or sudo.
 # Users who turned on automatic updates in Suisha may run it without a
 # password.
@@ -8,10 +10,15 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export DEBIAN_FRONTEND=noninteractive
 umask 022
 
-if [ "$#" -ne 0 ]; then
-    echo "suisha-auto-update: takes no arguments" >&2
-    exit 64
-fi
+autoremove=yes
+case "$#:${1:-}" in
+    0:) ;;
+    1:--keep-unneeded) autoremove="" ;;
+    *)
+        echo "usage: suisha-auto-update [--keep-unneeded]" >&2
+        exit 64
+        ;;
+esac
 
 status=0
 if command -v apt-get >/dev/null 2>&1; then
@@ -19,6 +26,9 @@ if command -v apt-get >/dev/null 2>&1; then
     apt-get -y -o Dpkg::Use-Pty=0 -o DPkg::Lock::Timeout=300 \
         -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
         upgrade --with-new-pkgs || status=1
+    if [ -n "$autoremove" ]; then
+        apt-get -y -o Dpkg::Use-Pty=0 -o DPkg::Lock::Timeout=300 autoremove || status=1
+    fi
 fi
 if command -v snap >/dev/null 2>&1; then
     snap refresh || status=1

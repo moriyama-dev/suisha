@@ -68,6 +68,7 @@ Change
   install PACKAGE...     For example: suisha install apt:htop snap:btop
   remove PACKAGE...      Remove
   cleanup                Remove packages nothing needs any more (apt autoremove)
+                         (--auto on|off: also after every update; on at first)
 
 Automate
   on                     Update automatically: every hour, every package manager
@@ -118,6 +119,7 @@ apt・snap・Flatpak・Homebrew を1つのコマンドで扱います。
   install パッケージ...  例：suisha install apt:htop snap:btop
   remove パッケージ...   削除する
   cleanup                不要になったパッケージを削除する（apt autoremove）
+                         （--auto on|off：更新のたびにも削除する。最初はオン）
 
 自動化
   on                     自動で更新する：1時間ごと、すべてのパッケージマネージャー

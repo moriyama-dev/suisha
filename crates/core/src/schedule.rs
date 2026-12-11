@@ -527,6 +527,15 @@ pub fn save_startup_check(enabled: bool) -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// Turn on or off removing unneeded apt packages after each update. Only a
+/// setting: the next update passes it to the helper.
+pub fn save_apt_autoremove(enabled: bool) -> Result<Settings, String> {
+    let mut settings = store::load_settings();
+    settings.apt_autoremove = enabled;
+    store::save_settings(&settings)?;
+    Ok(settings)
+}
+
 /// Save the automatic update settings and make the timer match them.
 ///
 /// Turning automatic updates on for apt or snap asks once for the password,
@@ -567,6 +576,7 @@ pub fn save_auto_update(settings: Settings) -> Result<(Settings, Option<String>)
         self_update_auto: previous.self_update_auto,
         startup_check: previous.startup_check,
         startup_check_noticed: previous.startup_check_noticed,
+        apt_autoremove: previous.apt_autoremove,
         ..settings
     };
     store::save_settings(&settings)?;

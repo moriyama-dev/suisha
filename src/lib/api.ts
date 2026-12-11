@@ -85,6 +85,8 @@ export interface Settings {
   startupCheck: boolean;
   /** The note about the check at startup was read. */
   startupCheckNoticed: boolean;
+  /** After updating apt, remove the packages nothing needs any more. */
+  aptAutoremove: boolean;
 }
 
 export interface HistoryEntry {
@@ -169,6 +171,7 @@ export const api = {
   updateSelf: () => invoke<OpResult>('update_self'),
   setSelfUpdateAuto: (enabled: boolean) => invoke<Settings>('set_self_update_auto', { enabled }),
   setStartupCheck: (enabled: boolean) => invoke<Settings>('set_startup_check', { enabled }),
+  setAptAutoremove: (enabled: boolean) => invoke<Settings>('set_apt_autoremove', { enabled }),
   dismissStartupNotice: () => invoke<Settings>('dismiss_startup_notice'),
   systemStatus: () => invoke<SystemStatus>('system_status'),
   cleanUp: () => invoke<OpResult>('clean_up'),

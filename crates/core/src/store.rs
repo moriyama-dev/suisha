@@ -92,6 +92,9 @@ pub struct Settings {
     pub startup_check: bool,
     /// The window has told the person about the check at startup once.
     pub startup_check_noticed: bool,
+    /// After updating apt, remove the packages nothing needs any more
+    /// (`apt-get autoremove`). On unless turned off.
+    pub apt_autoremove: bool,
 }
 
 /// The longest period that can be typed in.
@@ -106,6 +109,7 @@ impl Default for Settings {
             history_keep_days: Some(100),
             startup_check: true,
             startup_check_noticed: false,
+            apt_autoremove: true,
         }
     }
 }
