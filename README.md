@@ -15,12 +15,13 @@ On a server, or over SSH, the same thing is one command: `suisha`.
 
 Suisha is free and open source. It sends nothing about you or your computer on its own, and every command it runs (`brew upgrade`, `apt-get upgrade` and so on) is shown to you. A [problem report](#reporting-a-problem) leaves your computer only when you press Send, after you have read it.
 
-![Updates in Suisha, with automatic updates turned on](docs/updates.png)
+![The Home page of Suisha, with automatic updates turned on](docs/updates.png)
 
 ## What it does
 
 - **Automatic updates.** Every hour unless you choose otherwise: every 3, 6 or 12 hours, every day, or one day a week. The system's own timer (systemd on Ubuntu, launchd on macOS) starts Suisha at that time, even when its window is closed, and updates everything. You get a notification when updates were installed or something failed. While the window is open, Suisha also looks for new updates every 30 minutes.
-- **A check when the computer starts.** A minute or two after you log in, Suisha looks for updates and shows a notification when some are waiting. It is on from the start; turn off **Check for updates when the computer starts** in the automatic updates card, or run `suisha autostart off`. With automatic updates on, it runs one instead.
+- **A check when the computer starts.** A minute or two after you log in, Suisha looks for updates and shows a notification when some are waiting. It is on from the start; turn off **Check for updates when the computer starts** in **Settings**, or run `suisha autostart off`. With automatic updates on, it runs one instead.
+- **Clean up after updating** (Ubuntu). After every update, Suisha also removes the apt packages that nothing uses any more, such as old kernels (`apt autoremove`). It is on from the start; turn it off in **Settings**, or run `suisha cleanup --auto off`.
 - **Update everything at once**, or only the packages you pick. Ubuntu's phased updates, which apt installs later on its own, are listed separately so that the count shows only what can be installed now. On macOS, apps from the Mac App Store are listed too, and their **Open App Store** button takes you straight to the App Store's Updates page.
 - **Search every package manager at once** and install from the results.
 - **See what you installed**, grouped by package manager, and remove what you no longer need. Dependencies and base system packages are left out, so they cannot be removed by accident.
@@ -64,7 +65,7 @@ Automatic updates
 | `suisha schedule set daily 03:00` | Update automatically at other times. Also `weekly sun 03:00` and `every 6h` |
 | `suisha list`, `suisha search NAME` | What is installed; search every package manager |
 | `suisha install apt:htop snap:btop`, `suisha remove htop` | Install and remove |
-| `suisha cleanup` | Remove packages nothing needs any more (`apt autoremove`) |
+| `suisha cleanup` | Remove packages nothing needs any more (`apt autoremove`). `suisha cleanup --auto off` stops doing this after every update |
 | `suisha export apps.json`, `suisha setup apps.json` | Save the list of installed apps; install it on another server |
 | `suisha history` | What was changed, newest first, including the automatic updates |
 | `suisha self-update` | Update Suisha itself |
@@ -178,7 +179,7 @@ macOS does not let one app change another unless you allow it. For an app that b
 apt and snap need administrator rights. The window asks for them through the standard system password dialog (polkit), and the `suisha` command through `sudo` in the terminal. Run as root, the command asks nothing.
 
 - **When you install, remove or update by hand**, the system asks for your password. It is remembered for a few minutes.
-- **For automatic updates**, nobody is there to type a password. When you turn automatic updates on (or press **Register password** on the automatic updates card), Suisha asks for your password once and lets your user run one fixed helper, `/usr/lib/suisha/suisha-auto-update`, without a password. That helper takes no arguments and only runs `apt-get update`, `apt-get upgrade` and `snap refresh`. Nothing else becomes password-free.
+- **For automatic updates**, nobody is there to type a password. When you turn automatic updates on (or press **Register password** on the home page), Suisha asks for your password once and lets your user run one fixed helper, `/usr/lib/suisha/suisha-auto-update`, without a password. That helper only runs `apt-get update`, `apt-get upgrade`, `apt-get autoremove` and `snap refresh`; its one option, `--keep-unneeded`, leaves out `apt-get autoremove`. Nothing else becomes password-free.
   - From the window, this is a polkit rule.
   - From the command, it is one line in `/etc/sudoers.d/suisha-auto-update-<your user id>`, checked with `visudo` before it is put in place.
 - Turning automatic updates off asks for your password once more and removes the permission. Removing Suisha removes it too.

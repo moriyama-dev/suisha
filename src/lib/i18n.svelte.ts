@@ -1,11 +1,12 @@
 // English is the base language; Japanese is added on top.
 
 const en = {
-  'nav.updates': 'Updates',
+  'nav.updates': 'Home',
   'nav.installed': 'Installed',
   'nav.search': 'Search',
   'nav.setup': 'Set up',
   'nav.history': 'History',
+  'nav.settings': 'Settings',
   'nav.report': 'Report a problem',
   'nav.request': 'Send a request',
   'nav.github': 'GitHub',
@@ -21,8 +22,10 @@ const en = {
   'common.noManagers':
     'No supported package manager was found. Suisha works with apt, snap, Flatpak and Homebrew.',
   'common.error': 'Could not read from {manager}: {message}',
+  'common.viewFailed':
+    'This screen could not be shown because of an error in Suisha. Try again, or report the problem so it can be fixed.',
 
-  'updates.title': 'Updates',
+  'updates.title': 'Home',
   'updates.check': 'Check again',
   'updates.checking': 'Checking for updates…',
   'updates.count': '{n} updates available',
@@ -49,6 +52,14 @@ const en = {
   'auto.summaryOff': 'Suisha does not update anything on its own.',
   'auto.change': 'Change schedule and apps',
   'auto.turnOn': 'Turn on',
+  'auto.enabledLabel': 'Update automatically',
+  'settings.title': 'Settings',
+  'cleanup.title': 'Clean up after updating',
+  'cleanup.label': 'Remove packages that are no longer needed (apt autoremove)',
+  'cleanup.text':
+    'After every update, Suisha also removes the apt packages that were installed for others and are no longer used, such as old kernels. This is on from the start.',
+  'cleanup.onDone': 'Unneeded packages are now removed after every update.',
+  'cleanup.offDone': 'Updates now leave unneeded packages in place. The home page still lists them so that you can remove them.',
   'auto.frequency': 'How often',
   'auto.daily': 'Every day',
   'auto.weekly': 'Once a week',
@@ -91,6 +102,7 @@ const en = {
     'A minute or two after you log in, Suisha runs an automatic update. It does not stay running.',
   'startup.new': 'This is on from the start. Turn it off here if you do not want it.',
   'startup.ok': 'OK',
+  'startup.newHome': 'Checking for updates when the computer starts is on from the start. You can turn it off in Settings.',
   'startup.onDone': 'Suisha now checks for updates when the computer starts.',
   'startup.offDone': 'Suisha no longer checks for updates when the computer starts.',
 
@@ -216,10 +228,10 @@ const en = {
   'hint.app-management':
     'macOS did not let Suisha change this app. In System Settings → Privacy & Security → App Management, turn Suisha on, then update again. macOS may ask to quit and reopen Suisha first.',
   'hint.needs-password':
-    'This update needs an administrator password, so it cannot run on its own. Update it from the Updates page: Suisha then asks for the password.',
+    'This update needs an administrator password, so it cannot run on its own. Update it from the Home page: Suisha then asks for the password.',
   'hint.openSettings': 'Open System Settings',
   'history.caskNeedsPassword':
-    'Updating these apps needs an administrator password, so automatic updates leave them out. Update them from the Updates page.',
+    'Updating these apps needs an administrator password, so automatic updates leave them out. Update them from the Home page.',
 
   'report.lead': 'Tell the developer about this:',
   'report.github': 'Report on GitHub',
@@ -280,11 +292,12 @@ const en = {
 export type Key = keyof typeof en;
 
 const ja: Record<Key, string> = {
-  'nav.updates': '更新',
+  'nav.updates': 'ホーム',
   'nav.installed': 'インストール済み',
   'nav.search': '検索',
   'nav.setup': 'セットアップ',
   'nav.history': '記録',
+  'nav.settings': '設定',
   'nav.report': '問題を報告',
   'nav.request': '要望を伝える',
   'nav.github': 'GitHub',
@@ -299,8 +312,10 @@ const ja: Record<Key, string> = {
   'common.busy': 'ほかの処理がまだ動いています。終わるまでお待ちください。',
   'common.noManagers': '対応しているパッケージマネージャーが見つかりません。Suisha が扱えるのは apt、snap、Flatpak、Homebrew です。',
   'common.error': '{manager} から読み取れませんでした：{message}',
+  'common.viewFailed':
+    'Suisha の不具合で、この画面を表示できませんでした。「もう一度」を押すか、直せるように問題を報告してください。',
 
-  'updates.title': '更新',
+  'updates.title': 'ホーム',
   'updates.check': 'もう一度確認',
   'updates.checking': '更新を確認しています…',
   'updates.count': '{n} 件の更新があります',
@@ -327,6 +342,14 @@ const ja: Record<Key, string> = {
   'auto.summaryOff': 'Suisha が自分で更新することはありません。',
   'auto.change': '頻度と対象を変更',
   'auto.turnOn': 'オンにする',
+  'auto.enabledLabel': '自動で更新する',
+  'settings.title': '設定',
+  'cleanup.title': '更新のあとの後片付け',
+  'cleanup.label': '不要になったパッケージを削除する（apt autoremove）',
+  'cleanup.text':
+    '更新のたびに、ほかのパッケージのために入ったものの、もう使われていない apt のパッケージ（古いカーネルなど）も削除します。最初からオンです。',
+  'cleanup.onDone': 'これから、更新のたびに不要になったパッケージも削除します。',
+  'cleanup.offDone': '更新では、不要になったパッケージを削除しなくなりました。ホームの画面に一覧が出るので、そこから削除できます。',
   'auto.frequency': '頻度',
   'auto.daily': '毎日',
   'auto.weekly': '週に1回',
@@ -368,6 +391,7 @@ const ja: Record<Key, string> = {
   'startup.textAuto': 'ログインの1〜2分後に、Suisha が自動更新を1回実行します。常駐はしません。',
   'startup.new': '最初からオンになっています。不要なときは、ここでオフにしてください。',
   'startup.ok': 'OK',
+  'startup.newHome': '起動時の更新の確認は、最初からオンになっています。不要なときは「設定」でオフにできます。',
   'startup.onDone': 'これから Suisha は、起動時に更新を確認します。',
   'startup.offDone': 'Suisha は起動時に更新を確認しなくなりました。',
 
@@ -491,10 +515,10 @@ const ja: Record<Key, string> = {
   'hint.app-management':
     'macOS が、Suisha にこのアプリの変更を許可していません。「システム設定 → プライバシーとセキュリティ → アプリ管理」で Suisha をオンにしてから、もう一度更新してください。先に Suisha の再起動を求められることがあります。',
   'hint.needs-password':
-    'この更新には管理者のパスワードが必要なため、自動では実行できません。「更新」の画面から更新すると、パスワードの入力画面が出ます。',
+    'この更新には管理者のパスワードが必要なため、自動では実行できません。「ホーム」の画面から更新すると、パスワードの入力画面が出ます。',
   'hint.openSettings': 'システム設定を開く',
   'history.caskNeedsPassword':
-    'これらのアプリは、更新に管理者のパスワードが必要なため、自動更新では扱いません。「更新」の画面から更新してください。',
+    'これらのアプリは、更新に管理者のパスワードが必要なため、自動更新では扱いません。「ホーム」の画面から更新してください。',
 
   'report.lead': 'この問題を開発者に知らせる：',
   'report.github': 'GitHub で報告',

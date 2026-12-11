@@ -7,6 +7,10 @@
   import { formatTime } from '$lib/time';
   import Wheel from './Wheel.svelte';
 
+  // "home": the state of automatic updates, with the switch.
+  // "settings": the same, with the schedule always open for editing.
+  let { mode = 'home' }: { mode?: 'home' | 'settings' } = $props();
+
   let draft = $state<AutoUpdate | null>(null);
   let saving = $state(false);
   let granting = $state(false);
@@ -24,6 +28,7 @@
   // The password dialog appears on save when apt or snap is included and not yet allowed.
   const draftNeedsPassword = $derived(
     !!draft &&
+      draft.enabled &&
       admin &&
       !allowed &&
       !!app.info?.helpers &&
@@ -84,23 +89,38 @@
 
   let panel = $state<HTMLElement | null>(null);
 
-  // The sidebar card asks for the editor; settings may still be loading.
+  // In the settings, the schedule is always open: start from what is saved
+  // (again after saving or cancelling). Settings may still be loading.
   $effect(() => {
-    if (!app.autoEditRequested || !app.settings) return;
+    if (mode === 'settings' && !draft && !saving && app.settings) {
+      draft = draftFrom(app.settings.autoUpdate.enabled);
+    }
+  });
+
+  // The switch on the home page asks to turn automatic updates on: the
+  // settings open with "Update automatically" ticked, ready to save.
+  $effect(() => {
+    if (mode !== 'settings' || !app.autoEditRequested || !app.settings || saving) return;
     app.autoEditRequested = false;
-    if (!draft && !saving) edit();
+    draft = draftFrom(true);
+    message = null;
     panel?.scrollIntoView({ block: 'nearest' });
   });
 
-  function edit() {
-    if (!app.settings) return;
+  function draftFrom(enabled: boolean): AutoUpdate | null {
+    if (!app.settings) return null;
     const current = app.settings.autoUpdate;
-    draft = {
+    return {
       ...current,
-      enabled: true,
+      enabled,
       managers: (current.managers.length ? current.managers : autoManagers()).filter((m) => m !== 'mas'),
     };
-    message = null;
+  }
+
+  /** Open the settings page; `turnOn` ticks "Update automatically" there. */
+  function openSettings(turnOn: boolean) {
+    app.autoEditRequested = turnOn;
+    location.hash = 'settings';
   }
 
   async function save(nextSettings: AutoUpdate) {
@@ -167,10 +187,14 @@
     }
   }
 
-  function toggle() {
+  function toggle(e: Event) {
     if (!a) return;
     if (a.enabled) save({ ...a, enabled: false });
-    else edit();
+    else {
+      // Stays off until saved in the settings.
+      (e.currentTarget as HTMLInputElement).checked = false;
+      openSettings(true);
+    }
   }
 
   function setTime(value: string) {
@@ -198,9 +222,11 @@
           <span class="badge {a.enabled ? 'ok' : ''}">{a.enabled ? t('auto.on') : t('auto.off')}</span>
         {/if}
       </h2>
-      {#if a?.enabled}
+      {#if mode === 'settings'}
+        <p class="muted small">{isMac() ? t('auto.explainMac') : t('auto.explainLinux')}</p>
+      {:else if a?.enabled}
         <p>
-          <button class="schedule" onclick={edit} disabled={saving || !!draft} title={t('auto.change')}>
+          <button class="schedule" onclick={() => openSettings(false)} disabled={saving} title={t('auto.change')}>
             {scheduleText(a)}
           </button>
         </p>
@@ -214,12 +240,10 @@
         <p class="muted">{t('auto.heroOff')}</p>
       {/if}
     </div>
-    {#if a && !draft}
+    {#if a && mode === 'home'}
       <div class="controls">
-        {#if a.enabled}
-          <button onclick={edit} disabled={saving}>{t('auto.change')}</button>
-        {:else}
-          <button class="primary" onclick={edit} disabled={saving}>{t('auto.turnOn')}</button>
+        {#if !a.enabled}
+          <button class="primary" onclick={() => openSettings(true)} disabled={saving}>{t('auto.turnOn')}</button>
         {/if}
         <label class="switch" title={a.enabled ? t('auto.on') : t('auto.off')}>
           <input type="checkbox" checked={a.enabled} disabled={saving} onchange={toggle} />
@@ -230,7 +254,7 @@
     {/if}
   </div>
 
-  {#if admin && a?.enabled && !draft}
+  {#if mode === 'home' && admin && a?.enabled}
     {#if !app.info?.helpers}
       <div class="admin warn">
         <span class="icon" aria-hidden="true">!</span>
@@ -256,30 +280,13 @@
     {/if}
   {/if}
 
-  {#if startupShown && !draft}
-    <div class="startup">
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={app.settings?.startupCheck}
-          disabled={switchingStartup}
-          onchange={(e) => setStartup(e.currentTarget.checked)}
-        />
-        <strong>{t('startup.title')}</strong>
-        {#if switchingStartup}<span class="spinner"></span>{/if}
-      </label>
-      <p class="muted small">{a?.enabled ? t('startup.textAuto') : t('startup.text')}</p>
-      {#if app.settings?.startupCheck && !app.settings?.startupCheckNoticed}
-        <div class="new small">
-          <p>{t('startup.new')}</p>
-          <button onclick={dismissStartupNotice}>{t('startup.ok')}</button>
-        </div>
-      {/if}
-    </div>
-  {/if}
-
   {#if draft}
     <div class="editor">
+      <label class="check">
+        <input type="checkbox" bind:checked={draft.enabled} />
+        <strong>{t('auto.enabledLabel')}</strong>
+      </label>
+
       <div class="fields">
         <label>
           <span>{t('auto.frequency')}</span>
@@ -332,8 +339,6 @@
         {t('auto.notify')}
       </label>
 
-      <p class="muted small">{isMac() ? t('auto.explainMac') : t('auto.explainLinux')}</p>
-
       {#if draftNeedsPassword}
         <div class="admin warn">
           <span class="icon" aria-hidden="true">!</span>
@@ -351,6 +356,35 @@
           {draftNeedsPassword ? t('auto.saveWithPassword') : t('common.save')}
         </button>
       </div>
+    </div>
+  {/if}
+
+  {#if mode === 'home' && startupShown && app.settings?.startupCheck && !app.settings?.startupCheckNoticed}
+    <div class="new small home-note">
+      <p>{t('startup.newHome')}</p>
+      <button onclick={dismissStartupNotice}>{t('startup.ok')}</button>
+    </div>
+  {/if}
+
+  {#if mode === 'settings' && startupShown}
+    <div class="startup">
+      <label class="check">
+        <input
+          type="checkbox"
+          checked={app.settings?.startupCheck}
+          disabled={switchingStartup}
+          onchange={(e) => setStartup(e.currentTarget.checked)}
+        />
+        <strong>{t('startup.title')}</strong>
+        {#if switchingStartup}<span class="spinner"></span>{/if}
+      </label>
+      <p class="muted small">{a?.enabled ? t('startup.textAuto') : t('startup.text')}</p>
+      {#if app.settings?.startupCheck && !app.settings?.startupCheckNoticed}
+        <div class="new small">
+          <p>{t('startup.new')}</p>
+          <button onclick={dismissStartupNotice}>{t('startup.ok')}</button>
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -612,5 +646,9 @@
 
   .new p {
     flex: 1;
+  }
+
+  .home-note {
+    margin-top: 16px;
   }
 </style>

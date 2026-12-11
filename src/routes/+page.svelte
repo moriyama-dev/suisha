@@ -4,7 +4,7 @@
   import OpPanel from '$lib/components/OpPanel.svelte';
   import SelfUpdate from '$lib/components/SelfUpdate.svelte';
   import Wheel from '$lib/components/Wheel.svelte';
-  import { openRepo, reportProblem, sendRequest } from '$lib/feedback';
+  import { openRepo, reportOnGitHub, reportProblem, sendRequest } from '$lib/feedback';
   import { i18n, setLanguage, t, type Key, type LangChoice } from '$lib/i18n.svelte';
   import { scheduleText } from '$lib/schedule';
   import {
@@ -22,11 +22,12 @@
   import History from '$lib/views/History.svelte';
   import Installed from '$lib/views/Installed.svelte';
   import Search from '$lib/views/Search.svelte';
+  import Settings from '$lib/views/Settings.svelte';
   import Setup from '$lib/views/Setup.svelte';
   import Updates from '$lib/views/Updates.svelte';
 
-  type View = 'updates' | 'installed' | 'search' | 'setup' | 'history';
-  const views: View[] = ['updates', 'installed', 'search', 'setup', 'history'];
+  type View = 'updates' | 'installed' | 'search' | 'setup' | 'history' | 'settings';
+  const views: View[] = ['updates', 'installed', 'search', 'setup', 'history', 'settings'];
   const fromHash = (): View => {
     const h = location.hash.slice(1) as View;
     return views.includes(h) ? h : 'updates';
@@ -79,10 +80,9 @@
   );
 
   function openAuto() {
-    // While the password is missing, the panel shows the button to register it;
-    // the editor would hide that.
-    app.autoEditRequested = !autoNeedsPassword;
-    go('updates');
+    // While the password is missing, the home page shows the button to
+    // register it; otherwise the card opens the schedule in the settings.
+    go(autoNeedsPassword ? 'updates' : 'settings');
   }
 </script>
 
@@ -162,11 +162,32 @@
         {#if managers().length === 0}
           <p class="notice warn">{app.info?.os === 'macos' ? t('common.noManagersMac') : t('common.noManagers')}</p>
         {/if}
-        {#if view === 'updates'}<Updates />
-        {:else if view === 'installed'}<Installed />
-        {:else if view === 'search'}<Search />
-        {:else if view === 'setup'}<Setup />
-        {:else}<History />{/if}
+        <!-- A view that fails to draw shows a message instead of freezing the
+             window; choosing a view in the sidebar draws it again. -->
+        {#key view}
+          <svelte:boundary onerror={(e) => console.error(e)}>
+            {#if view === 'updates'}<Updates />
+            {:else if view === 'installed'}<Installed />
+            {:else if view === 'search'}<Search />
+            {:else if view === 'setup'}<Setup />
+            {:else if view === 'settings'}<Settings />
+            {:else}<History />{/if}
+            {#snippet failed(error, reset)}
+              <div class="notice error failed">
+                <p>{t('common.viewFailed')}</p>
+                <div class="failed-actions">
+                  <button onclick={reset}>{t('common.retry')}</button>
+                  <button
+                    onclick={() =>
+                      reportOnGitHub({ title: `The "${view}" view could not be shown`, log: [String(error)] }, app.info)}
+                  >
+                    {t('nav.report')}
+                  </button>
+                </div>
+              </div>
+            {/snippet}
+          </svelte:boundary>
+        {/key}
       {/if}
     </main>
     <OpPanel />
@@ -300,5 +321,21 @@
 
   main > :global(*) {
     max-width: 920px;
+  }
+
+  .failed {
+    display: grid;
+    gap: 10px;
+    /* Below the Suisha version button at the top right. */
+    margin-top: 48px;
+  }
+
+  .failed p {
+    margin: 0;
+  }
+
+  .failed-actions {
+    display: flex;
+    gap: 8px;
   }
 </style>
