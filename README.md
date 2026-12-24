@@ -11,7 +11,7 @@ On a server, or over SSH, the same thing is one command: `suisha`.
 | | Works with |
 |---|---|
 | **Ubuntu** 22.04 or later | **apt**, **snap**, **Flatpak** and **Homebrew** (on Linux) |
-| **macOS** 13 Ventura or later | **Homebrew** (formulae and casks) and the **Mac App Store** (through [mas](https://github.com/mas-cli/mas)) |
+| **macOS** 13 Ventura or later | **Homebrew** (formulae and casks) and the **Mac App Store** (through [mas](https://github.com/mas-cli/mas)). Updates to **macOS itself** are shown too |
 
 Suisha is free and open source. It sends nothing about you or your computer on its own, and every command it runs (`brew upgrade`, `apt-get upgrade` and so on) is shown to you. A [problem report](#reporting-a-problem) leaves your computer only when you press Send, after you have read it.
 
@@ -27,6 +27,7 @@ Suisha is free and open source. It sends nothing about you or your computer on i
 - **See what you installed**, grouped by package manager, and remove what you no longer need. Dependencies and base system packages are left out, so they cannot be removed by accident.
 - **Set up a new computer.** Save the list of your apps to a file, open it on a new or reinstalled computer, and Suisha installs whatever is missing in one go.
 - **Notices that save a trip to the terminal** (Ubuntu): when Ubuntu needs a restart to finish updating, when packages are no longer needed (one button removes them), and when Flatpak has no app catalogue yet (one button adds Flathub).
+- **Everything a Mac has waiting, in one window** (macOS). Next to Homebrew and the App Store, Suisha shows what macOS's own Software Update has waiting (the system, Safari, the command line tools) with a button that opens Software Update. It also tells you when macOS or the App Store is set not to install updates automatically, so nothing is left waiting without your knowing.
 - **History** of every install, removal and update, including the automatic ones. You choose how long entries are kept: 3, 30, 100 or 400 days, any number of days you type in, forever, or not at all. The default is 100 days.
 - **Problems are easy to report.** When something fails, Suisha says what to do where it knows the reason, and two buttons send the details to the developer: one opens a GitHub issue, the other needs no account.
 - English and Japanese.
@@ -92,11 +93,7 @@ brew tap moriyama-dev/suisha https://github.com/moriyama-dev/suisha
 brew install --cask moriyama-dev/suisha/suisha
 ```
 
-To also see and update apps from the Mac App Store, install mas:
-
-```sh
-brew install mas
-```
+Homebrew installs [mas](https://github.com/mas-cli/mas) along with Suisha. It is the small tool Suisha reads the Mac App Store with.
 
 **From a downloaded disk image**
 
@@ -109,6 +106,8 @@ xattr -dr com.apple.quarantine /Applications/Suisha.app
 ```
 
 A copy installed this way cannot update itself; Suisha shows a notice with a link to the new version instead. Installing with Homebrew avoids both steps.
+
+To see apps from the Mac App Store, Suisha needs mas. When it is missing, the Home page says so and offers **Install mas**, which runs `brew install mas`.
 
 ### Ubuntu
 
@@ -176,6 +175,15 @@ macOS does not let one app change another unless you allow it. For an app that b
 An app can come from the App Store while Homebrew also has it as a cask, for example when it was installed with Homebrew first and from the App Store later. Homebrew keeps listing it as outdated. Suisha marks such an app **App Store copy** in the update list. Updating it from Suisha replaces the App Store's copy with Homebrew's, and needs both the administrator password and the App Management permission.
 
 `mas` needs administrator rights to install and update App Store apps and asks for the password in a terminal, which a window cannot answer. So Suisha leaves installing and updating to the App Store itself: **Open in App Store** opens the app's page and **Open App Store** opens the Updates page.
+
+### What Suisha leaves to macOS
+
+Two kinds of updates are installed by macOS, not by Suisha:
+
+- **macOS itself**, Safari and the command line tools. Suisha lists what Software Update has waiting (`softwareupdate --list`) and opens **System Settings → General → Software Update** for you.
+- **App Store apps.** Suisha lists them and their updates, and opens the App Store's Updates page.
+
+Both can install on their own: **Install macOS updates** under **Automatic Updates** in Software Update, and **Automatic Updates** in the App Store's settings. When either is turned off, the Home page says so.
 
 ### Passwords on Ubuntu
 

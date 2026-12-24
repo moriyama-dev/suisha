@@ -15,6 +15,7 @@ cask "suisha" do
     strategy :github_latest
   end
 
+  depends_on formula: "mas"
   depends_on macos: :ventura
 
   app "Suisha.app"

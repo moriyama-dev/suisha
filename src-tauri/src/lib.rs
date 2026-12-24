@@ -39,6 +39,12 @@ fn demo() -> bool {
     cfg!(debug_assertions) && std::env::var_os("SUISHA_DEV_DEMO").is_some()
 }
 
+/// Development builds only: `SUISHA_DEV_DEMO=mac` shows the notices a Mac
+/// gets, in place of Ubuntu's.
+fn demo_mac() -> bool {
+    demo() && std::env::var_os("SUISHA_DEV_DEMO").is_some_and(|v| v == "mac")
+}
+
 /// The next minor version after this one, as the sample new version.
 fn demo_next_version() -> String {
     let minor: u32 = env!("CARGO_PKG_VERSION_MINOR").parse().unwrap_or(0);
@@ -75,8 +81,16 @@ async fn app_info() -> Result<AppInfo, String> {
     blocking(|| {
         Ok(AppInfo {
             version: env!("CARGO_PKG_VERSION").into(),
-            os: setup_file::current_os().into(),
-            managers: managers::available(),
+            os: if demo_mac() {
+                "macos".into()
+            } else {
+                setup_file::current_os().into()
+            },
+            managers: if demo_mac() {
+                vec![ManagerId::BrewCask]
+            } else {
+                managers::available()
+            },
             helpers: demo() || privileged::helpers_installed(),
             auto_update_allowed: demo() || privileged::auto_update_allowed(),
             self_update_auto: demo() || self_update::auto_supported(),
@@ -88,12 +102,21 @@ async fn app_info() -> Result<AppInfo, String> {
 
 #[tauri::command]
 async fn list_installed(manager: ManagerId) -> Result<Vec<Package>, String> {
-    blocking(move || managers::installed(manager)).await
+    blocking(move || {
+        if demo_mac() {
+            return Ok(Vec::new());
+        }
+        managers::installed(manager)
+    })
+    .await
 }
 
 #[tauri::command]
 async fn list_updates(manager: ManagerId) -> Result<Vec<Package>, String> {
     blocking(move || {
+        if demo_mac() {
+            return Ok(demo_mac_updates());
+        }
         let mut list = managers::updates(manager)?;
         if demo() && manager == ManagerId::Apt {
             list.splice(0..0, demo_updates());
@@ -101,6 +124,24 @@ async fn list_updates(manager: ManagerId) -> Result<Vec<Package>, String> {
         Ok(list)
     })
     .await
+}
+
+/// Development builds only: sample casks for the screenshots of a Mac.
+fn demo_mac_updates() -> Vec<Package> {
+    [
+        ("firefox", "146.0", "146.0.1", false),
+        ("visual-studio-code", "1.107.0", "1.107.1", false),
+        ("whatsapp", "2.25.36.11", "2.25.37.4", true),
+    ]
+    .into_iter()
+    .map(|(id, version, new_version, app_store)| {
+        let mut p = Package::new(ManagerId::BrewCask, id);
+        p.version = version.into();
+        p.new_version = new_version.into();
+        p.app_store = app_store;
+        p
+    })
+    .collect()
 }
 
 /// Development builds only: sample apt updates for the screenshots.
@@ -319,9 +360,42 @@ fn dismiss_startup_notice() -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// macOS: open System Settings at Software Update.
+#[tauri::command]
+async fn open_software_update() -> Result<(), String> {
+    blocking(system::open_software_update).await
+}
+
+/// macOS: open the App Store, whose settings hold Automatic Updates.
+#[tauri::command]
+async fn open_app_store() -> Result<(), String> {
+    blocking(system::open_app_store).await
+}
+
 #[tauri::command]
 async fn system_status() -> Result<system::SystemStatus, String> {
     blocking(|| {
+        if demo_mac() {
+            return Ok(system::SystemStatus {
+                os_updates: vec![
+                    system::OsUpdate {
+                        title: "macOS Tahoe 26.2".into(),
+                        version: "26.2".into(),
+                        restart: true,
+                    },
+                    system::OsUpdate {
+                        title: "Command Line Tools for Xcode 26.2".into(),
+                        version: "26.2".into(),
+                        restart: false,
+                    },
+                ],
+                os_auto_install_off: true,
+                app_store_auto_off: true,
+                app_store_unlisted: vec!["Keynote".into(), "Numbers".into(), "Xcode".into()],
+                mas_installable: true,
+                ..Default::default()
+            });
+        }
         if demo() {
             return Ok(system::SystemStatus {
                 restart_required: true,
@@ -332,6 +406,7 @@ async fn system_status() -> Result<system::SystemStatus, String> {
                     "linux-tools-6.8.0-149".into(),
                 ],
                 flathub_missing: true,
+                ..Default::default()
             });
         }
         Ok(system::status())
@@ -506,6 +581,8 @@ pub fn run() {
             set_self_update_auto,
             set_startup_check,
             set_apt_autoremove,
+            open_software_update,
+            open_app_store,
             dismiss_startup_notice,
             set_history_keep_days,
             system_status,

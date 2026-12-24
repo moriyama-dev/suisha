@@ -217,6 +217,23 @@ const en = {
     'Flatpak is installed, but Flathub, where most Flatpak apps come from, is not set up. Adding it needs no password.',
   'system.addFlathub': 'Add Flathub',
   'system.more': 'and {n} more',
+  'system.osTitle': '{n} macOS updates are waiting',
+  'system.osOne': '1 macOS update is waiting',
+  'system.osText': '{list}. macOS installs these itself; open Software Update to install them.',
+  'system.osRestart': 'Installing them restarts the Mac.',
+  'system.openSoftwareUpdate': 'Open Software Update',
+  'system.osAutoTitle': 'macOS is set not to install its own updates automatically',
+  'system.osAutoText':
+    'Suisha cannot install updates to macOS itself. To have macOS install them on its own, open Software Update, choose Automatic Updates, and turn on “Install macOS updates”.',
+  'system.storeAutoTitle': 'The App Store is set not to update apps automatically',
+  'system.storeAutoText':
+    'Suisha shows the updates for App Store apps and leaves installing them to the App Store. To have them installed on their own, open the App Store, choose App Store → Settings… in the menu bar, and turn on Automatic Updates.',
+  'system.openAppStore': 'Open App Store',
+  'system.masTitle': '{n} App Store apps are not listed',
+  'system.masOne': '1 App Store app is not listed',
+  'system.masText':
+    '{list}. Suisha reads the App Store through a small tool called mas, which is not installed yet. Install it to see these apps and their updates here.',
+  'system.installMas': 'Install mas',
   'action.clean-up': 'Remove unneeded packages',
   'action.add-flathub': 'Add Flathub',
 
@@ -509,6 +526,23 @@ const ja: Record<Key, string> = {
     'Flatpak は入っていますが、ほとんどの Flatpak アプリの配布元である Flathub が未設定です。追加にパスワードは要りません。',
   'system.addFlathub': 'Flathub を追加',
   'system.more': 'ほか {n} 件',
+  'system.osTitle': 'macOS のアップデートが {n} 件あります',
+  'system.osOne': 'macOS のアップデートが 1 件あります',
+  'system.osText': '{list}。インストールは macOS が行います。「ソフトウェアアップデート」を開いて入れてください。',
+  'system.osRestart': 'インストールすると Mac が再起動します。',
+  'system.openSoftwareUpdate': 'ソフトウェアアップデートを開く',
+  'system.osAutoTitle': 'macOS が、自分のアップデートを自動でインストールしない設定になっています',
+  'system.osAutoText':
+    'macOS 本体のアップデートは、Suisha からは入れられません。macOS に自動で入れさせるには、「ソフトウェアアップデート」を開き、「自動アップデート」で「macOSのアップデートをインストール」をオンにしてください。',
+  'system.storeAutoTitle': 'App Store が、アプリを自動でアップデートしない設定になっています',
+  'system.storeAutoText':
+    'App Store のアプリは、更新の有無を Suisha に表示し、インストールは App Store に任せています。自動で入れさせるには、App Store を開き、メニューバーの「App Store」→「設定…」で「自動アップデート」をオンにしてください。',
+  'system.openAppStore': 'App Store を開く',
+  'system.masTitle': 'App Store のアプリ {n} 個が、一覧に出ていません',
+  'system.masOne': 'App Store のアプリ 1 個が、一覧に出ていません',
+  'system.masText':
+    '{list}。Suisha は mas という小さなツールで App Store を読みますが、まだ入っていません。入れると、これらのアプリと更新の有無がここに表示されます。',
+  'system.installMas': 'mas を入れる',
   'action.clean-up': '不要なパッケージを削除',
   'action.add-flathub': 'Flathub を追加',
 

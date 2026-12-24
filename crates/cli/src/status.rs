@@ -150,9 +150,48 @@ pub fn status(args: &Args) -> Result<i32, String> {
     }
 
     let system = &status.system;
-    if system.restart_required || !system.unneeded.is_empty() || system.flathub_missing {
+    for line in crate::packages::os_update_lines(&system.os_updates) {
+        println!("{line}");
+    }
+    let unlisted = system.mas_installable && !system.app_store_unlisted.is_empty();
+    if system.restart_required
+        || !system.unneeded.is_empty()
+        || system.flathub_missing
+        || system.os_auto_install_off
+        || system.app_store_auto_off
+        || unlisted
+    {
         println!();
         println!("{}", tr!("System", "システム"));
+    }
+    if system.os_auto_install_off {
+        println!(
+            "  {}",
+            tr!(
+                "macOS is set not to install its own updates automatically (Software Update → Automatic Updates).",
+                "macOS が、自分のアップデートを自動でインストールしない設定になっています（ソフトウェアアップデート → 自動アップデート）。"
+            )
+        );
+    }
+    if system.app_store_auto_off {
+        println!(
+            "  {}",
+            tr!(
+                "The App Store is set not to update apps automatically (App Store → Settings… → Automatic Updates).",
+                "App Store が、アプリを自動でアップデートしない設定になっています（App Store →「設定…」→ 自動アップデート）。"
+            )
+        );
+    }
+    if unlisted {
+        let n = system.app_store_unlisted.len();
+        let apps = count(n, "App Store app is", "App Store apps are");
+        println!(
+            "  {}",
+            tr!(
+                "{apps} not listed, because mas is not installed. Install it with: suisha install brew:mas",
+                "App Store のアプリ {n} 個が一覧に出ていません（mas が入っていないため）。入れるには：suisha install brew:mas"
+            )
+        );
     }
     if system.restart_required {
         if system.restart_packages.is_empty() {

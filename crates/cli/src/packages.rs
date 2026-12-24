@@ -147,7 +147,43 @@ pub fn updates(args: &Args) -> Result<i32, String> {
             )
         );
     }
+    if args.managers.is_empty() {
+        for line in os_update_lines(&suisha_core::system::os_updates()) {
+            println!("{line}");
+        }
+    }
     Ok(i32::from(failed))
+}
+
+/// What macOS's Software Update has waiting, for `updates` and `status`.
+/// Suisha only points at them: macOS installs these itself.
+pub fn os_update_lines(list: &[suisha_core::system::OsUpdate]) -> Vec<String> {
+    if list.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        String::new(),
+        tr!(
+            "macOS (Software Update)",
+            "macOS（ソフトウェアアップデート）"
+        ),
+    ];
+    for u in list {
+        let restart = if u.restart {
+            tr!("  restarts the Mac", "  Mac が再起動します")
+        } else {
+            String::new()
+        };
+        lines.push(format!("  {}{restart}", u.title));
+    }
+    lines.push(format!(
+        "  {}",
+        tr!(
+            "macOS installs these itself: System Settings → General → Software Update",
+            "インストールは macOS が行います：システム設定 → 一般 → ソフトウェアアップデート"
+        )
+    ));
+    lines
 }
 
 fn shorten(text: &str, max: usize) -> String {

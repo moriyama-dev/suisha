@@ -118,6 +118,22 @@ export interface SystemStatus {
   restartPackages: string[];
   unneeded: string[];
   flathubMissing: boolean;
+  /** macOS: what Software Update has waiting. */
+  osUpdates: OsUpdate[];
+  /** macOS: installing system updates automatically is turned off. */
+  osAutoInstallOff: boolean;
+  /** macOS: the App Store's automatic updates are turned off. */
+  appStoreAutoOff: boolean;
+  /** macOS: App Store apps that are not listed, because mas is not installed. */
+  appStoreUnlisted: string[];
+  masInstallable: boolean;
+}
+
+export interface OsUpdate {
+  title: string;
+  version: string;
+  /** Installing it restarts the Mac. */
+  restart: boolean;
 }
 
 export interface PreviewEntry extends PackageRef {
@@ -174,6 +190,8 @@ export const api = {
   setSelfUpdateAuto: (enabled: boolean) => invoke<Settings>('set_self_update_auto', { enabled }),
   setStartupCheck: (enabled: boolean) => invoke<Settings>('set_startup_check', { enabled }),
   setAptAutoremove: (enabled: boolean) => invoke<Settings>('set_apt_autoremove', { enabled }),
+  openSoftwareUpdate: () => invoke<void>('open_software_update'),
+  openAppStore: () => invoke<void>('open_app_store'),
   dismissStartupNotice: () => invoke<Settings>('dismiss_startup_notice'),
   systemStatus: () => invoke<SystemStatus>('system_status'),
   cleanUp: () => invoke<OpResult>('clean_up'),
