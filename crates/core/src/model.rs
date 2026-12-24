@@ -70,6 +70,11 @@ pub struct Package {
     /// apt: why an update cannot be installed yet ("phased" or "kept-back").
     #[serde(default)]
     pub held: String,
+    /// Homebrew casks: the app in `/Applications` is the App Store's copy.
+    /// Upgrading the cask replaces it with Homebrew's, which asks for an
+    /// administrator password.
+    #[serde(default)]
+    pub app_store: bool,
 }
 
 impl Package {

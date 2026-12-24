@@ -105,6 +105,12 @@
     {#if g.m === 'mas' && g.list.length}
       <p class="muted small">{t('updates.masNote')}</p>
     {/if}
+    {#if g.list.some((p) => p.appStore)}
+      <p class="muted small store-note">
+        {t('updates.appStoreNote')}
+        <button class="link" onclick={() => api.openAppManagement()}>{t('hint.openSettings')}</button>
+      </p>
+    {/if}
     {#if g.list.length}
       <div class="list">
         {#each g.list as p (key(p))}
@@ -116,7 +122,10 @@
               onchange={(e) => toggle(p, e.currentTarget.checked)}
             />
             <div class="main">
-              <div class="name">{p.name}</div>
+              <div class="name">
+                {p.name}
+                {#if p.appStore}<span class="badge">{t('updates.appStore')}</span>{/if}
+              </div>
               {#if p.name !== p.id}<div class="desc">{p.id}</div>{/if}
             </div>
             <span class="version">
@@ -211,5 +220,9 @@
 
   .note {
     margin-top: 16px;
+  }
+
+  .store-note {
+    margin-bottom: 8px;
   }
 </style>

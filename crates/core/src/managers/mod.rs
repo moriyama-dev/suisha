@@ -261,14 +261,19 @@ pub fn updates(m: ManagerId) -> Result<Vec<Package>, String> {
             } else {
                 "--cask"
             };
-            Ok(brew::parse_outdated(&checked(run(
-                &bin(m)?,
+            let brew = bin(m)?;
+            let mut list: Vec<Package> = brew::parse_outdated(&checked(run(
+                &brew,
                 &["outdated", flag, "--json=v2"],
                 READ_TIMEOUT,
             ))?)
             .into_iter()
             .filter(|p| p.manager == Some(m))
-            .collect())
+            .collect();
+            if m == ManagerId::BrewCask {
+                note_app_store_copies(&brew, &mut list);
+            }
+            Ok(list)
         }
         ManagerId::Mas => Ok(mas::parse_outdated(&checked(run(
             &bin(m)?,
@@ -671,6 +676,52 @@ fn app_owner(path: &std::path::Path) -> Option<u32> {
     meta.is_dir().then(|| meta.uid())
 }
 
+/// `brew info --cask --json=v2` for these casks: where their apps are and
+/// whether they run an installer. Nothing when the command fails.
+fn cask_installs(brew: &std::path::Path, casks: &[Package]) -> Option<Vec<brew::CaskInstall>> {
+    let mut args = vec!["info", "--cask", "--json=v2"];
+    args.extend(casks.iter().map(|p| p.id.as_str()));
+    let info = run(brew, &args, READ_TIMEOUT);
+    info.success
+        .then(|| brew::parse_cask_installs(&info.stdout))
+}
+
+/// Say which outdated casks have the App Store's copy in `/Applications`
+/// (see `brew::app_store_copy`). They are upgraded like the others; the
+/// mark only lets the window and the command explain what that takes.
+fn note_app_store_copies(brew: &std::path::Path, outdated: &mut [Package]) {
+    let known: Vec<Package> = outdated
+        .iter()
+        .filter(|p| valid_package_id(&p.id))
+        .cloned()
+        .collect();
+    if known.is_empty() {
+        return;
+    }
+    let Some(installs) = cask_installs(brew, &known) else {
+        return;
+    };
+    let uid = rustix::process::getuid().as_raw();
+    mark_app_store_copies(outdated, &installs, uid, &app_owner, &|app| {
+        brew::receipt_path(app).is_file()
+    });
+}
+
+fn mark_app_store_copies(
+    outdated: &mut [Package],
+    installs: &[brew::CaskInstall],
+    uid: u32,
+    owner_of: &dyn Fn(&std::path::Path) -> Option<u32>,
+    has_receipt: &dyn Fn(&std::path::Path) -> bool,
+) {
+    for p in outdated {
+        p.app_store = installs
+            .iter()
+            .find(|c| c.token == p.id)
+            .is_some_and(|c| brew::app_store_copy(c, uid, owner_of, has_receipt));
+    }
+}
+
 /// The cask upgrade for a scheduled run, planned after `brew update`. A
 /// timer has nobody to type a password, so casks that would ask for one are
 /// left for the window: trying them anyway downloads the app and fails,
@@ -699,14 +750,10 @@ pub fn plan_unattended_casks() -> Result<UnattendedCasks, String> {
     {
         return Ok(everything(brew));
     }
-    let mut args = vec!["info", "--cask", "--json=v2"];
-    args.extend(outdated.iter().map(|p| p.id.as_str()));
-    let info = run(&brew, &args, READ_TIMEOUT);
-    if !info.success {
+    let Some(installs) = cask_installs(&brew, &outdated) else {
         // Without the details, try them all as before.
         return Ok(everything(brew));
-    }
-    let installs = brew::parse_cask_installs(&info.stdout);
+    };
     let uid = rustix::process::getuid().as_raw();
     Ok(split_casks(brew, outdated, &installs, uid, &app_owner))
 }
@@ -812,6 +859,42 @@ mod tests {
         let none = split_casks(brew, outdated(&["whatsapp"]), &installs, 501, &owner);
         assert!(none.step.is_none());
         assert_eq!(none.skipped.len(), 1);
+    }
+
+    #[test]
+    fn app_store_copies_are_marked_and_still_upgraded() {
+        let mut outdated = vec![
+            Package::new(ManagerId::BrewCask, "firefox"),
+            Package::new(ManagerId::BrewCask, "whatsapp"),
+        ];
+        let installs = vec![
+            brew::CaskInstall {
+                token: "whatsapp".into(),
+                apps: vec![PathBuf::from("/Applications/WhatsApp.app")],
+                pkg: false,
+            },
+            brew::CaskInstall {
+                token: "firefox".into(),
+                apps: vec![PathBuf::from("/Applications/Firefox.app")],
+                pkg: false,
+            },
+        ];
+        let owner = |p: &std::path::Path| Some(if p.ends_with("WhatsApp.app") { 0 } else { 501 });
+        let receipt = |p: &std::path::Path| p.ends_with("WhatsApp.app");
+        mark_app_store_copies(&mut outdated, &installs, 501, &owner, &receipt);
+        assert!(!outdated[0].app_store);
+        assert!(outdated[1].app_store);
+        // It still counts as an update that can be installed.
+        assert!(outdated[1].held.is_empty());
+
+        // A timer cannot type the password the replacement asks for.
+        let brew = PathBuf::from("/opt/homebrew/bin/brew");
+        let plan = split_casks(brew, outdated, &installs, 501, &owner);
+        assert_eq!(
+            plan.step.unwrap().args,
+            vec!["upgrade", "--cask", "firefox"]
+        );
+        assert_eq!(plan.skipped[0].id, "whatsapp");
     }
 
     #[test]

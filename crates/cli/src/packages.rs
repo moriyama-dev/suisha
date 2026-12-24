@@ -88,8 +88,15 @@ pub fn list(args: &Args) -> Result<i32, String> {
     Ok(i32::from(failed))
 }
 
-fn held_note(reason: &str) -> String {
-    match reason {
+/// What to know about an update before installing it.
+fn note(p: &Package) -> String {
+    if p.app_store {
+        return tr!(
+            "App Store copy: updating replaces it with Homebrew's and asks for a password",
+            "App Store 版：更新すると Homebrew の版に入れ替わり、パスワードを聞かれます"
+        );
+    }
+    match p.held.as_str() {
         "phased" => tr!(
             "waiting for Ubuntu's phased rollout",
             "Ubuntu の段階的な配信を待っています"
@@ -113,7 +120,7 @@ pub fn updates(args: &Args) -> Result<i32, String> {
                 (true, false) => p.new_version.clone(),
                 _ => p.version.clone(),
             };
-            vec![label(p), versions, held_note(&p.held)]
+            vec![label(p), versions, note(p)]
         })
         .collect();
     print!("{}", table(&rows));

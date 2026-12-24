@@ -174,6 +174,27 @@ pub fn needs_password(
             .any(|app| owner_of(app).is_some_and(|owner| owner != uid))
 }
 
+/// Whether this cask's app is the App Store's copy: it belongs to root and
+/// carries an App Store receipt. Homebrew still lists the cask as outdated,
+/// and upgrading it replaces that copy with Homebrew's. macOS allows that
+/// only with an administrator password and the App Management permission,
+/// so the window says so before the upgrade is tried.
+pub fn app_store_copy(
+    cask: &CaskInstall,
+    uid: u32,
+    owner_of: &dyn Fn(&Path) -> Option<u32>,
+    has_receipt: &dyn Fn(&Path) -> bool,
+) -> bool {
+    cask.apps
+        .iter()
+        .any(|app| owner_of(app).is_some_and(|owner| owner != uid) && has_receipt(app))
+}
+
+/// Where the App Store leaves its receipt inside an app.
+pub fn receipt_path(app: &Path) -> PathBuf {
+    app.join("Contents/_MASReceipt/receipt")
+}
+
 /// A known reason in the output of a failed `brew` command, as a short word
 /// the window and the history can explain.
 pub fn failure_hint(output: &str) -> &'static str {
@@ -252,6 +273,56 @@ mod tests {
             501,
             &owner
         ));
+    }
+
+    #[test]
+    fn app_store_copies_are_told_apart() {
+        let cask = |app: &str| CaskInstall {
+            token: "x".into(),
+            apps: vec![PathBuf::from(app)],
+            pkg: false,
+        };
+        let owner = |p: &Path| {
+            if p.ends_with("Missing.app") {
+                None
+            } else if p.ends_with("Mine.app") {
+                Some(501)
+            } else {
+                Some(0)
+            }
+        };
+        let receipt = |p: &Path| !p.ends_with("RootOnly.app");
+        // Root's, with a receipt: the App Store's copy.
+        assert!(app_store_copy(
+            &cask("/Applications/WhatsApp.app"),
+            501,
+            &owner,
+            &receipt
+        ));
+        // Root's without a receipt (an installer put it there): Homebrew's.
+        assert!(!app_store_copy(
+            &cask("/Applications/RootOnly.app"),
+            501,
+            &owner,
+            &receipt
+        ));
+        // The user's own copy can be upgraded as usual, receipt or not.
+        assert!(!app_store_copy(
+            &cask("/Applications/Mine.app"),
+            501,
+            &owner,
+            &receipt
+        ));
+        assert!(!app_store_copy(
+            &cask("/Applications/Missing.app"),
+            501,
+            &owner,
+            &receipt
+        ));
+        assert_eq!(
+            receipt_path(Path::new("/Applications/WhatsApp.app")),
+            PathBuf::from("/Applications/WhatsApp.app/Contents/_MASReceipt/receipt")
+        );
     }
 
     #[test]

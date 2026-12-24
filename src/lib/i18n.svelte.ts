@@ -39,6 +39,9 @@ const en = {
     'Ubuntu sends some updates to computers a little at a time (phased updates), and apt installs them when this computer’s turn comes. You do not need to do anything. “Kept back” means apt needs to change other packages first.',
   'updates.held.phased': 'Phased',
   'updates.held.kept-back': 'Kept back',
+  'updates.appStore': 'App Store copy',
+  'updates.appStoreNote':
+    'The copy of an app marked “App Store copy” on this Mac comes from the App Store. Updating it here replaces it with the copy from Homebrew. macOS asks for an administrator password, and Suisha must be turned on in System Settings → Privacy & Security → App Management first. Automatic updates leave these apps out, because nobody is there to type the password.',
   'updates.checkedAt': 'Checked at {time}',
   'updates.updateSelected': 'Update selected ({n})',
   'updates.aptNote':
@@ -329,6 +332,9 @@ const ja: Record<Key, string> = {
     'Ubuntu は一部の更新を、少しずつ順番に配っています（段階的な配信）。このコンピューターの番が来たら、apt が自動で入れるので、何もしなくて大丈夫です。「保留中」は、ほかのパッケージを先に変える必要があるため、apt が後回しにしているものです。',
   'updates.held.phased': '段階的に配信中',
   'updates.held.kept-back': '保留中',
+  'updates.appStore': 'App Store 版',
+  'updates.appStoreNote':
+    '「App Store 版」と付いたアプリは、この Mac に今あるのが App Store 版です。ここで更新すると、Homebrew の版に入れ替わります。更新のときに管理者のパスワードを聞かれます。先に「システム設定 → プライバシーとセキュリティ → アプリ管理」で Suisha をオンにしておいてください。パスワードを入力できない自動更新では、このアプリを飛ばします。',
   'updates.checkedAt': '{time} に確認',
   'updates.updateSelected': '選んだものを更新（{n}）',
   'updates.aptNote':

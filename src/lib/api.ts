@@ -14,6 +14,8 @@ export interface Package {
   classic: boolean;
   /** apt: "phased" or "kept-back" when apt will not install the update yet. */
   held: string;
+  /** Homebrew casks: the app on this Mac is the App Store's copy. */
+  appStore?: boolean;
 }
 
 export interface PackageRef {
