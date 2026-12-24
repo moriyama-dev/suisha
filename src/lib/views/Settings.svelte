@@ -2,13 +2,32 @@
   import { api } from '$lib/api';
   import AutoUpdate from '$lib/components/AutoUpdate.svelte';
   import { t, tMessage } from '$lib/i18n.svelte';
-  import { app, managers } from '$lib/state.svelte';
+  import { app, loadUpdates, managers } from '$lib/state.svelte';
 
   let switching = $state(false);
   let message = $state<{ cls: string; text: string } | null>(null);
 
   // Removing unneeded packages is for apt only.
   const hasApt = $derived(managers().includes('apt'));
+  // Apps that update themselves are a matter for Homebrew casks only.
+  const hasCasks = $derived(managers().includes('brew-cask'));
+
+  let switchingCasks = $state(false);
+  let casksMessage = $state<{ cls: string; text: string } | null>(null);
+
+  async function setCaskGreedy(enabled: boolean) {
+    switchingCasks = true;
+    casksMessage = null;
+    try {
+      app.settings = await api.setCaskGreedy(enabled);
+      casksMessage = { cls: 'ok', text: enabled ? t('casks.onDone') : t('casks.offDone') };
+      await loadUpdates(['brew-cask']);
+    } catch (e) {
+      casksMessage = { cls: 'error', text: tMessage(String(e)) };
+    } finally {
+      switchingCasks = false;
+    }
+  }
 
   async function setCleanup(enabled: boolean) {
     switching = true;
@@ -46,6 +65,26 @@
     <p class="muted small">{t('cleanup.text')}</p>
     {#if message}
       <p class="notice {message.cls} small">{message.text}</p>
+    {/if}
+  </section>
+{/if}
+
+{#if hasCasks && app.settings}
+  <section class="card" aria-labelledby="casks-title">
+    <h2 id="casks-title">{t('casks.title')}</h2>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={app.settings.caskGreedy}
+        disabled={switchingCasks}
+        onchange={(e) => setCaskGreedy(e.currentTarget.checked)}
+      />
+      <strong>{t('casks.label')}</strong>
+      {#if switchingCasks}<span class="spinner"></span>{/if}
+    </label>
+    <p class="muted small">{t('casks.text')}</p>
+    {#if casksMessage}
+      <p class="notice {casksMessage.cls} small">{casksMessage.text}</p>
     {/if}
   </section>
 {/if}

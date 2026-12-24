@@ -89,6 +89,8 @@ export interface Settings {
   startupCheckNoticed: boolean;
   /** After updating apt, remove the packages nothing needs any more. */
   aptAutoremove: boolean;
+  /** Homebrew casks: also upgrade the apps that update themselves. */
+  caskGreedy: boolean;
 }
 
 export interface HistoryEntry {
@@ -190,6 +192,7 @@ export const api = {
   setSelfUpdateAuto: (enabled: boolean) => invoke<Settings>('set_self_update_auto', { enabled }),
   setStartupCheck: (enabled: boolean) => invoke<Settings>('set_startup_check', { enabled }),
   setAptAutoremove: (enabled: boolean) => invoke<Settings>('set_apt_autoremove', { enabled }),
+  setCaskGreedy: (enabled: boolean) => invoke<Settings>('set_cask_greedy', { enabled }),
   openSoftwareUpdate: () => invoke<void>('open_software_update'),
   openAppStore: () => invoke<void>('open_app_store'),
   dismissStartupNotice: () => invoke<Settings>('dismiss_startup_notice'),

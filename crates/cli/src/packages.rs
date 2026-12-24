@@ -488,6 +488,49 @@ fn set_auto_cleanup(args: &Args, enabled: bool) -> Result<i32, String> {
     Ok(0)
 }
 
+/// Show or change whether Homebrew apps that update themselves are updated
+/// too (`brew … --greedy-auto-updates`).
+pub fn greedy(args: &Args) -> Result<i32, String> {
+    if managers::binary(ManagerId::BrewCask).is_none() {
+        return Err(tr!(
+            "This is for Homebrew apps on a Mac, which this computer does not have.",
+            "これは Mac の Homebrew のアプリのための設定ですが、このコンピューターにはありません。"
+        ));
+    }
+    let enabled = match args.positional.first().map(String::as_str) {
+        None | Some("show") => suisha_core::store::load_settings().cask_greedy,
+        Some("on") => suisha_core::schedule::save_cask_greedy(true)?.cask_greedy,
+        Some("off") => suisha_core::schedule::save_cask_greedy(false)?.cask_greedy,
+        Some(other) => {
+            return Err(tr!(
+                "Not understood: {other}. Use: suisha greedy on | off",
+                "分かりません：{other}。使い方：suisha greedy on | off"
+            ));
+        }
+    };
+    if args.json {
+        print_json(&serde_json::json!({ "caskGreedy": enabled }));
+        return Ok(0);
+    }
+    println!("{}", greedy_line(enabled));
+    Ok(0)
+}
+
+/// One line that says what happens to apps that update themselves.
+pub fn greedy_line(enabled: bool) -> String {
+    if enabled {
+        tr!(
+            "Updated by Suisha too (brew --greedy-auto-updates). Turn off: suisha greedy off",
+            "Suisha でも更新します（brew --greedy-auto-updates）。止めるには：suisha greedy off"
+        )
+    } else {
+        tr!(
+            "Left to update themselves. Update them with Suisha too: suisha greedy on",
+            "アプリ自身の更新に任せます。Suisha でも更新するには：suisha greedy on"
+        )
+    }
+}
+
 /// Remove packages nothing needs any more (`apt autoremove`).
 pub fn cleanup(args: &Args) -> Result<i32, String> {
     if let Some(enabled) = args.auto {

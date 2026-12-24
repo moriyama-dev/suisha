@@ -185,6 +185,12 @@ Two kinds of updates are installed by macOS, not by Suisha:
 
 Both can install on their own: **Install macOS updates** under **Automatic Updates** in Software Update, and **Automatic Updates** in the App Store's settings. When either is turned off, the Home page says so.
 
+### Apps that update themselves (macOS)
+
+Some Homebrew casks, such as Zoom, update themselves, and Homebrew leaves their updates to the app. For those that are a single app, Homebrew still steps in when the app on your Mac is older than the cask. For those that come as an installer, it does not.
+
+To have Suisha update these too, turn on **Update them with Homebrew too** in **Settings**, or run `suisha greedy on`. Suisha then passes `--greedy-auto-updates` to Homebrew. An app that has already updated itself may be downloaded again, and installers ask for an administrator password, so scheduled updates leave those out.
+
 ### Passwords on Ubuntu
 
 apt and snap need administrator rights. The window asks for them through the standard system password dialog (polkit), and the `suisha` command through `sudo` in the terminal. Run as root, the command asks nothing.

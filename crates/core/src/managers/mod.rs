@@ -17,6 +17,10 @@ use serde::Serialize;
 use crate::exec::{find_bin, run};
 use crate::model::{ManagerId, Package, PackageRef, valid_package_id, valid_simple_word};
 use crate::privileged;
+use crate::store;
+
+/// Homebrew's option for casks that update themselves.
+const GREEDY: &str = "--greedy-auto-updates";
 
 const READ_TIMEOUT: Duration = Duration::from_secs(180);
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(60);
@@ -262,14 +266,15 @@ pub fn updates(m: ManagerId) -> Result<Vec<Package>, String> {
                 "--cask"
             };
             let brew = bin(m)?;
-            let mut list: Vec<Package> = brew::parse_outdated(&checked(run(
-                &brew,
-                &["outdated", flag, "--json=v2"],
-                READ_TIMEOUT,
-            ))?)
-            .into_iter()
-            .filter(|p| p.manager == Some(m))
-            .collect();
+            let mut args = vec!["outdated", flag, "--json=v2"];
+            if m == ManagerId::BrewCask && store::load_settings().cask_greedy {
+                args.push(GREEDY);
+            }
+            let mut list: Vec<Package> =
+                brew::parse_outdated(&checked(run(&brew, &args, READ_TIMEOUT))?)
+                    .into_iter()
+                    .filter(|p| p.manager == Some(m))
+                    .collect();
             if m == ManagerId::BrewCask {
                 note_app_store_copies(&brew, &mut list);
             }
@@ -604,7 +609,11 @@ pub fn plan_update_all(
             steps.push(Step {
                 managers: vec![*m],
                 program: brew.clone(),
-                args: strings(&["upgrade", kind]),
+                args: if *m == ManagerId::BrewCask {
+                    upgrade_all_casks(store::load_settings().cask_greedy)
+                } else {
+                    strings(&["upgrade", kind])
+                },
                 packages: vec![],
             });
         }
@@ -620,6 +629,17 @@ pub fn plan_update_all(
         }
     }
     Ok(steps)
+}
+
+/// `brew upgrade --cask` for every cask. With `greedy`, also those that
+/// update themselves. Casks named one by one need no such option: Homebrew
+/// upgrades what it is asked for by name.
+fn upgrade_all_casks(greedy: bool) -> Vec<String> {
+    let mut args = strings(&["upgrade", "--cask"]);
+    if greedy {
+        args.push(GREEDY.into());
+    }
+    args
 }
 
 /// What an update with nobody present does with the casks.
@@ -735,11 +755,12 @@ pub fn plan_unattended_casks() -> Result<UnattendedCasks, String> {
     if outdated.is_empty() {
         return Ok(UnattendedCasks::default());
     }
+    let greedy = store::load_settings().cask_greedy;
     let everything = |brew: PathBuf| UnattendedCasks {
         step: Some(Step {
             managers: vec![ManagerId::BrewCask],
             program: brew,
-            args: strings(&["upgrade", "--cask"]),
+            args: upgrade_all_casks(greedy),
             packages: vec![],
         }),
         skipped: vec![],
@@ -755,7 +776,13 @@ pub fn plan_unattended_casks() -> Result<UnattendedCasks, String> {
         return Ok(everything(brew));
     };
     let uid = rustix::process::getuid().as_raw();
-    Ok(split_casks(brew, outdated, &installs, uid, &app_owner))
+    let mut plan = split_casks(brew, outdated, &installs, uid, &app_owner);
+    if let Some(step) = &mut plan.step
+        && step.packages.is_empty()
+    {
+        step.args = upgrade_all_casks(greedy);
+    }
+    Ok(plan)
 }
 
 /// Fetch fresh package information where that needs no password (`brew update`).
@@ -859,6 +886,15 @@ mod tests {
         let none = split_casks(brew, outdated(&["whatsapp"]), &installs, 501, &owner);
         assert!(none.step.is_none());
         assert_eq!(none.skipped.len(), 1);
+    }
+
+    #[test]
+    fn greedy_is_passed_only_when_every_cask_is_upgraded() {
+        assert_eq!(upgrade_all_casks(false), strings(&["upgrade", "--cask"]));
+        assert_eq!(
+            upgrade_all_casks(true),
+            strings(&["upgrade", "--cask", "--greedy-auto-updates"])
+        );
     }
 
     #[test]

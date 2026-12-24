@@ -95,6 +95,10 @@ pub struct Settings {
     /// After updating apt, remove the packages nothing needs any more
     /// (`apt-get autoremove`). On unless turned off.
     pub apt_autoremove: bool,
+    /// Homebrew casks: also upgrade apps that update themselves and come as
+    /// an installer, which Homebrew otherwise leaves to the app
+    /// (`--greedy-auto-updates`). Off unless turned on.
+    pub cask_greedy: bool,
 }
 
 /// The longest period that can be typed in.
@@ -110,6 +114,7 @@ impl Default for Settings {
             startup_check: true,
             startup_check_noticed: false,
             apt_autoremove: true,
+            cask_greedy: false,
         }
     }
 }

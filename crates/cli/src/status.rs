@@ -37,6 +37,8 @@ struct Status {
     startup_check: autostart::Info,
     /// Unneeded apt packages are removed after every update.
     apt_autoremove: bool,
+    /// Homebrew apps that update themselves are updated too.
+    cask_greedy: bool,
     system: SystemStatus,
 }
 
@@ -65,6 +67,7 @@ pub fn status(args: &Args) -> Result<i32, String> {
         auto_update: schedule::info(),
         startup_check: autostart::info(),
         apt_autoremove: store::load_settings().apt_autoremove,
+        cask_greedy: store::load_settings().cask_greedy,
         system: system::status(),
     };
     let failed = status.managers.iter().any(|m| m.error.is_some());
@@ -147,6 +150,15 @@ pub fn status(args: &Args) -> Result<i32, String> {
                 )
             }
         );
+    }
+
+    if managers::binary(ManagerId::BrewCask).is_some() {
+        println!();
+        println!(
+            "{}",
+            tr!("Apps that update themselves", "自分で更新するアプリ")
+        );
+        println!("  {}", crate::packages::greedy_line(status.cask_greedy));
     }
 
     let system = &status.system;

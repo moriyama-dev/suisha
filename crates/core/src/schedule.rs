@@ -536,6 +536,15 @@ pub fn save_apt_autoremove(enabled: bool) -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// Turn on or off upgrading the casks that update themselves. Only a
+/// setting: the next look for updates and the next upgrade pass it on.
+pub fn save_cask_greedy(enabled: bool) -> Result<Settings, String> {
+    let mut settings = store::load_settings();
+    settings.cask_greedy = enabled;
+    store::save_settings(&settings)?;
+    Ok(settings)
+}
+
 /// Save the automatic update settings and make the timer match them.
 ///
 /// Turning automatic updates on for apt or snap asks once for the password,
@@ -577,6 +586,7 @@ pub fn save_auto_update(settings: Settings) -> Result<(Settings, Option<String>)
         startup_check: previous.startup_check,
         startup_check_noticed: previous.startup_check_noticed,
         apt_autoremove: previous.apt_autoremove,
+        cask_greedy: previous.cask_greedy,
         ..settings
     };
     store::save_settings(&settings)?;

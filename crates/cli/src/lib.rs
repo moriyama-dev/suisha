@@ -69,6 +69,7 @@ Change
   remove PACKAGE...      Remove
   cleanup                Remove packages nothing needs any more (apt autoremove)
                          (--auto on|off: also after every update; on at first)
+  greedy on | off        (macOS) Also update Homebrew apps that update themselves (off at first)
 
 Automate
   on                     Update automatically: every hour, every package manager
@@ -120,6 +121,7 @@ apt・snap・Flatpak・Homebrew を1つのコマンドで扱います。
   remove パッケージ...   削除する
   cleanup                不要になったパッケージを削除する（apt autoremove）
                          （--auto on|off：更新のたびにも削除する。最初はオン）
+  greedy on | off        （macOS）自分で更新する Homebrew のアプリも更新する（最初はオフ）
 
 自動化
   on                     自動で更新する：1時間ごと、すべてのパッケージマネージャー
@@ -215,6 +217,7 @@ pub fn run(args: &[String]) -> i32 {
         "install" => packages::install(&args),
         "remove" => packages::remove(&args),
         "cleanup" => packages::cleanup(&args),
+        "greedy" => packages::greedy(&args),
         "history" => status::history(&args),
         "schedule" => schedule::schedule(&args),
         "on" => schedule::on(&args),

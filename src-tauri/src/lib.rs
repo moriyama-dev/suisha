@@ -360,6 +360,12 @@ fn dismiss_startup_notice() -> Result<Settings, String> {
     Ok(settings)
 }
 
+/// Homebrew casks: also upgrade the apps that update themselves.
+#[tauri::command]
+async fn set_cask_greedy(enabled: bool) -> Result<Settings, String> {
+    blocking(move || schedule::save_cask_greedy(enabled)).await
+}
+
 /// macOS: open System Settings at Software Update.
 #[tauri::command]
 async fn open_software_update() -> Result<(), String> {
@@ -581,6 +587,7 @@ pub fn run() {
             set_self_update_auto,
             set_startup_check,
             set_apt_autoremove,
+            set_cask_greedy,
             open_software_update,
             open_app_store,
             dismiss_startup_notice,
