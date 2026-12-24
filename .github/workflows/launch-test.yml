@@ -82,11 +82,19 @@ jobs:
         run: |
           ruby -c Casks/suisha.rb
           brew style Casks/suisha.rb
+      # The same signing steps as a release, with a certificate made for this
+      # run: no secret is used here
+      - name: Prepare the signing certificate
+        run: scripts/macos-signing.sh prepare
       - name: Build the app
         run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
-      # An invalid signature only shows up as a crash at launch, so check it here
+      # The app, and the copy inside the disk image that people install
       - name: Verify the signature
-        run: codesign --verify --deep --strict --verbose=2 target/universal-apple-darwin/release/bundle/macos/Suisha.app
+        run: |
+          scripts/macos-signing.sh check target/universal-apple-darwin/release/bundle/macos/Suisha.app
+          hdiutil attach -nobrowse -readonly -mountpoint "${RUNNER_TEMP}/dmg" target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          scripts/macos-signing.sh check "${RUNNER_TEMP}/dmg/Suisha.app"
+          hdiutil detach "${RUNNER_TEMP}/dmg"
       - name: Install mas for the launch test
         run: brew install mas
       - name: Launch the app
