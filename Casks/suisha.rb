@@ -2,8 +2,8 @@
 #   brew tap moriyama-dev/suisha https://github.com/moriyama-dev/suisha
 #   brew install --cask moriyama-dev/suisha/suisha
 cask "suisha" do
-  version "0.8.0"
-  sha256 "7582ac9265e8aa69e26c48a83462ac8d7ada49fedb54acea944a98677733df7e"
+  version "0.8.1"
+  sha256 "5c912848fbac403d7788111bdaf55e938e9b8266752d560384d1dd95d660ced6"
 
   url "https://github.com/moriyama-dev/suisha/releases/download/#{version}/suisha-#{version}-macos-universal.dmg"
   name "Suisha"
