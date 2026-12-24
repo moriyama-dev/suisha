@@ -49,7 +49,7 @@ export interface StepOutcome {
 }
 
 /** Reasons for a failure that the window explains in plain words. */
-export type Hint = '' | 'app-management' | 'needs-password';
+export type Hint = '' | 'app-management' | 'needs-password' | 'offline';
 
 /** A problem report, as the person saw it before sending. */
 export interface Report {

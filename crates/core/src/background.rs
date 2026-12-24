@@ -293,7 +293,11 @@ pub fn auto_update() -> i32 {
 
     if a.notify {
         let t = texts(&settings.language);
-        if !result.success || !skipped_admin.is_empty() {
+        // A laptop that wakes up only to run the timer often has no network
+        // yet. The history says so; a notification every time would only be
+        // noise, and the next run tries again.
+        let failed = !result.success && !result.only_offline();
+        if failed || !skipped_admin.is_empty() {
             notify(t[2], t[3]);
         } else if !need_password.is_empty() {
             let (title, body) = password_texts(&settings.language, &need_password);

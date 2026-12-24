@@ -149,6 +149,7 @@ Suisha does not stay running in the background. When you turn automatic updates 
 Package servers do not announce new versions, so Suisha checks on a schedule; once an hour is the shortest interval, to keep the load low.
 
 The timer runs `suisha --auto-update`, which updates every package manager you selected, writes the result to the history and shows a notification.
+A run in which Homebrew could not reach the internet, and nothing else went wrong, shows no notification: a Mac that wakes up for the timer is often not online yet. The run is in the history, and the next one tries again.
 Turning automatic updates off removes the timer.
 
 ### The check at startup

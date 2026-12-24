@@ -113,10 +113,39 @@ pub fn execute(
     }
 }
 
+impl OpResult {
+    /// Nothing went wrong except that the network was not there.
+    pub fn only_offline(&self) -> bool {
+        let mut failed = self.steps.iter().filter(|s| !s.success).peekable();
+        failed.peek().is_some() && failed.all(|s| s.hint == "offline")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn tells_a_run_that_only_lacked_the_network() {
+        let step = |success: bool, hint: &str| StepOutcome {
+            managers: vec![ManagerId::Brew],
+            packages: vec![],
+            success,
+            cancelled: false,
+            message: String::new(),
+            hint: hint.into(),
+        };
+        let result = |steps: Vec<StepOutcome>| OpResult {
+            success: steps.iter().all(|s| s.success),
+            cancelled: false,
+            steps,
+        };
+        assert!(result(vec![step(false, "offline"), step(true, "")]).only_offline());
+        assert!(!result(vec![step(false, "offline"), step(false, "")]).only_offline());
+        assert!(!result(vec![step(false, "needs-password")]).only_offline());
+        assert!(!result(vec![step(true, "")]).only_offline());
+    }
 
     #[test]
     fn shows_helper_names() {

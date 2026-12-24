@@ -232,6 +232,8 @@ const en = {
     'macOS did not let Suisha change this app. In System Settings → Privacy & Security → App Management, turn Suisha on, then update again. macOS may ask to quit and reopen Suisha first.',
   'hint.needs-password':
     'This update needs an administrator password, so it cannot run on its own. Update it from the Home page: Suisha then asks for the password.',
+  'hint.offline':
+    'This computer was not connected to the internet. Nothing was changed, and the next automatic update tries again.',
   'hint.openSettings': 'Open System Settings',
   'history.caskNeedsPassword':
     'Updating these apps needs an administrator password, so automatic updates leave them out. Update them from the Home page.',
@@ -522,6 +524,8 @@ const ja: Record<Key, string> = {
     'macOS が、Suisha にこのアプリの変更を許可していません。「システム設定 → プライバシーとセキュリティ → アプリ管理」で Suisha をオンにしてから、もう一度更新してください。先に Suisha の再起動を求められることがあります。',
   'hint.needs-password':
     'この更新には管理者のパスワードが必要なため、自動では実行できません。「ホーム」の画面から更新すると、パスワードの入力画面が出ます。',
+  'hint.offline':
+    'インターネットにつながっていませんでした。何も変更していません。次の自動更新でもう一度試します。',
   'hint.openSettings': 'システム設定を開く',
   'history.caskNeedsPassword':
     'これらのアプリは、更新に管理者のパスワードが必要なため、自動更新では扱いません。「ホーム」の画面から更新してください。',

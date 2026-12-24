@@ -206,6 +206,9 @@ pub fn failure_hint(output: &str) -> &'static str {
     {
         // Nobody was there to type the administrator password.
         "needs-password"
+    } else if output.contains("Could not resolve host") || output.contains("Resolving timed out") {
+        // No network, as on a laptop that woke up only to run the timer.
+        "offline"
     } else {
         ""
     }
@@ -331,6 +334,10 @@ mod tests {
         assert_eq!(failure_hint(denied), "app-management");
         let no_terminal = "Error: whatsapp: Failure while executing; `/usr/bin/sudo -E -- touch /Applications/WhatsApp.app/.homebrew-write-test` exited with 1. Here's the output:\nsudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper\nsudo: a password is required";
         assert_eq!(failure_hint(no_terminal), "needs-password");
+        let offline = "fatal: unable to access 'https://github.com/Homebrew/brew/': Could not resolve host: github.com\nError: Fetching /opt/homebrew failed!";
+        assert_eq!(failure_hint(offline), "offline");
+        let slow = "fatal: unable to access 'https://github.com/Homebrew/brew/': Resolving timed out after 578593 milliseconds\nError: Fetching /opt/homebrew failed!";
+        assert_eq!(failure_hint(slow), "offline");
         assert_eq!(failure_hint("curl: (56) Recv failure"), "");
     }
 
