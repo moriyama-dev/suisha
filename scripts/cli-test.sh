@@ -54,10 +54,16 @@ if suisha frobnicate 2> /dev/null; then
     echo "suisha accepted an unknown command." >&2
     exit 1
 fi
+# Firmware needs fwupd. Without it, as on GitHub's runners, the command says so.
+if command -v fwupdmgr > /dev/null; then
+    suisha firmware
+elif message="$(suisha firmware 2>&1)" || ! echo "${message}" | grep -F fwupd; then
+    echo "suisha firmware did not say that fwupd is missing." >&2
+    exit 1
+fi
 # An apt source that is turned off, as an upgrade of Ubuntu leaves it, is
 # found, turned on again, and brings its update.
 suisha sources > /dev/null
-suisha firmware
 work="$(mktemp -d)"
 chmod 755 "${work}"
 for version in 1.0 2.0; do
