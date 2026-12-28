@@ -5,7 +5,7 @@ use suisha_core::model::ManagerId;
 use crate::text::tr;
 
 /// The commands `suisha` understands.
-pub const COMMANDS: [&str; 21] = [
+pub const COMMANDS: [&str; 23] = [
     "status",
     "updates",
     "update",
@@ -22,6 +22,8 @@ pub const COMMANDS: [&str; 21] = [
     "setup",
     "cleanup",
     "greedy",
+    "sources",
+    "firmware",
     "self-update",
     "report",
     "request",

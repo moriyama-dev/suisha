@@ -138,6 +138,105 @@ fn password_casks_path() -> PathBuf {
     store::data_dir().join("password-casks.json")
 }
 
+/// What was already announced, so that a timer says each thing once.
+#[derive(Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Announced {
+    /// Ids of turned-off apt sources.
+    sources: Vec<String>,
+    /// "device version" of firmware updates.
+    firmware: Vec<String>,
+}
+
+impl Announced {
+    /// The parts of `self` that `before` does not have.
+    fn since(&self, before: &Announced) -> Announced {
+        let new = |now: &[String], then: &[String]| {
+            now.iter().filter(|n| !then.contains(n)).cloned().collect()
+        };
+        Announced {
+            sources: new(&self.sources, &before.sources),
+            firmware: new(&self.firmware, &before.firmware),
+        }
+    }
+}
+
+fn attention_texts(lang: &str, new: &Announced) -> Vec<(String, String)> {
+    let mut texts = Vec::new();
+    if !new.sources.is_empty() {
+        texts.push(if lang == "ja" {
+            (
+                "更新が止まっているアプリがあるかもしれません".into(),
+                "オフになっているソフトウェアの入手元があります。Suisha を開いて確認してください。"
+                    .into(),
+            )
+        } else {
+            (
+                "Some apps may no longer get updates".into(),
+                "Software sources on this computer are turned off. Open Suisha to check them."
+                    .to_string(),
+            )
+        });
+    }
+    if !new.firmware.is_empty() {
+        texts.push(if lang == "ja" {
+            (
+                "ファームウェアの更新があります".into(),
+                "自動では入れません。Suisha を開いて、都合のよいときに入れてください。".into(),
+            )
+        } else {
+            (
+                "A firmware update is waiting".into(),
+                "It is not installed automatically. Open Suisha to install it when it suits you."
+                    .to_string(),
+            )
+        });
+    }
+    texts
+}
+
+/// Turned-off sources and firmware need a person, so each is announced once,
+/// when it is first seen.
+fn announce_what_needs_a_person(lang: &str) {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let now = Announced {
+        sources: crate::system::stopped_sources()
+            .into_iter()
+            .map(|s| s.id)
+            .collect(),
+        firmware: crate::firmware::updates()
+            .into_iter()
+            .map(|u| format!("{} {}", u.id, u.new_version))
+            .collect(),
+    };
+    let path = store::data_dir().join("announced.json");
+    let before: Announced = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    if now != before
+        && let Ok(text) = serde_json::to_string(&now)
+    {
+        let _ = fs::create_dir_all(store::data_dir()).and_then(|_| fs::write(&path, text));
+    }
+    for (title, body) in attention_texts(lang, &now.since(&before)) {
+        // For the journal, where there is no desktop to notify.
+        println!("suisha: {title}");
+        notify_with(&title, &body, open_on_click());
+    }
+}
+
+/// Clicking the notification opens the window, where there is one.
+fn open_on_click() -> &'static [&'static str] {
+    if std::path::Path::new("/usr/share/applications/Suisha.desktop").is_file() {
+        &["--hint=string:desktop-entry:Suisha"]
+    } else {
+        &[]
+    }
+}
+
 /// The names in `current` that were not in `known`. Both hold "name version".
 fn newly_waiting(known: &[String], current: &[String]) -> Vec<String> {
     current
@@ -305,6 +404,7 @@ pub fn auto_update() -> i32 {
         } else if installed > 0 {
             notify(t[0], &format!("{installed}{}", t[1]));
         }
+        announce_what_needs_a_person(&settings.language);
     }
     if result.success { 0 } else { 1 }
 }
@@ -374,15 +474,9 @@ pub fn startup_check() -> i32 {
     println!("suisha: {waiting} updates waiting");
     if waiting > 0 {
         let (title, body) = waiting_texts(&settings.language, waiting);
-        // Clicking the notification opens the window, where there is one.
-        let window = std::path::Path::new("/usr/share/applications/Suisha.desktop").is_file();
-        let hint: &[&str] = if window {
-            &["--hint=string:desktop-entry:Suisha"]
-        } else {
-            &[]
-        };
-        notify_with(&title, &body, hint);
+        notify_with(&title, &body, open_on_click());
     }
+    announce_what_needs_a_person(&settings.language);
     0
 }
 
@@ -490,6 +584,8 @@ pub fn self_check() -> i32 {
             "restartRequired": system.restart_required,
             "unneeded": system.unneeded.len(),
             "flathubMissing": system.flathub_missing,
+            "stoppedSources": system.stopped_sources.len(),
+            "firmware": system.firmware.len(),
         }),
     );
     // How this copy would update itself; needs no network.
@@ -533,6 +629,22 @@ mod tests {
                 .1
                 .starts_with("whatsapp は")
         );
+    }
+
+    #[test]
+    fn announces_each_thing_once() {
+        let seen = |sources: &[&str], firmware: &[&str]| Announced {
+            sources: sources.iter().map(|s| s.to_string()).collect(),
+            firmware: firmware.iter().map(|s| s.to_string()).collect(),
+        };
+        let first = seen(&["docker.list.disabled"], &["abc 1.2"]);
+        assert_eq!(first.since(&Announced::default()), first);
+        assert_eq!(attention_texts("ja", &first).len(), 2);
+        assert!(attention_texts("en", &first.since(&first)).is_empty());
+        // A newer version of the same firmware is news again.
+        let later = seen(&["docker.list.disabled"], &["abc 1.3"]);
+        assert_eq!(later.since(&first), seen(&[], &["abc 1.3"]));
+        assert_eq!(attention_texts("en", &later.since(&first)).len(), 1);
     }
 
     #[test]

@@ -27,6 +27,8 @@ Suisha is free and open source. It sends nothing about you or your computer on i
 - **See what you installed**, grouped by package manager, and remove what you no longer need. Dependencies and base system packages are left out, so they cannot be removed by accident.
 - **Set up a new computer.** Save the list of your apps to a file, open it on a new or reinstalled computer, and Suisha installs whatever is missing in one go.
 - **Notices that save a trip to the terminal** (Ubuntu): when Ubuntu needs a restart to finish updating, when packages are no longer needed (one button removes them), and when Flatpak has no app catalogue yet (one button adds Flathub).
+- **Apps that quietly stopped getting updates** (Ubuntu). An upgrade to a new version of Ubuntu turns off every apt source that is not Ubuntu's own, such as those of Docker, the GitHub CLI or a PPA. Their apps then stay at the version they have, and apt reports nothing. Suisha notices, checks what those sources have for you, and turns them on again with one button ([details](#sources-an-upgrade-of-ubuntu-turned-off)).
+- **Firmware** (Ubuntu). Updates that [fwupd](https://fwupd.org/) has for the computer's own firmware, docks, drives and other devices are shown too. They are never part of **Update all** or of automatic updates; you install them one at a time ([details](#firmware-updates)).
 - **Everything a Mac has waiting, in one window** (macOS). Next to Homebrew and the App Store, Suisha shows what macOS's own Software Update has waiting (the system, Safari, the command line tools) with a button that opens Software Update. It also tells you when macOS or the App Store is set not to install updates automatically, so nothing is left waiting without your knowing.
 - **History** of every install, removal and update, including the automatic ones. You choose how long entries are kept: 3, 30, 100 or 400 days, any number of days you type in, forever, or not at all. The default is 100 days.
 - **Problems are easy to report.** When something fails, Suisha says what to do where it knows the reason, and two buttons send the details to the developer: one opens a GitHub issue, the other needs no account.
@@ -66,6 +68,8 @@ Automatic updates
 | `suisha schedule set daily 03:00` | Update automatically at other times. Also `weekly sun 03:00` and `every 6h` |
 | `suisha list`, `suisha search NAME` | What is installed; search every package manager |
 | `suisha install apt:htop snap:btop`, `suisha remove htop` | Install and remove |
+| `suisha sources` | apt sources that are turned off, and what they have for this computer. `suisha sources enable` turns the useful ones on again, `suisha sources hide` stops the notice |
+| `suisha firmware` | Firmware updates that are waiting. `suisha firmware update` installs them |
 | `suisha cleanup` | Remove packages nothing needs any more (`apt autoremove`). `suisha cleanup --auto off` stops doing this after every update |
 | `suisha export apps.json`, `suisha setup apps.json` | Save the list of installed apps; install it on another server |
 | `suisha history` | What was changed, newest first, including the automatic updates |
@@ -204,6 +208,21 @@ apt and snap need administrator rights. The window asks for them through the sta
 - Turning automatic updates off asks for your password once more and removes the permission. Removing Suisha removes it too.
 
 Flatpak and Homebrew work without administrator rights.
+
+### Sources an upgrade of Ubuntu turned off
+
+Suisha reads the files in `/etc/apt/sources.list.d` and shows a notice when a source there is turned off and there are apps on the computer that no active source offers. That much needs no connection.
+
+- **Check for updates there** (or `suisha sources`) asks each of those sources what it has for your version of Ubuntu. Nothing on the computer changes. Suisha connects to them only when you ask for this.
+- **Turn on** (or `suisha sources enable`) turns a source on again, set to the version of Ubuntu you have now, and reads its package list. It asks for your password every time. If apt cannot read the source, Suisha puts the file back as it was. A copy of every file it changes is kept in `/var/backups/suisha`. The updates themselves then appear on **Home** like all others.
+- A source that has nothing for your version of Ubuntu yet stays off.
+- Apps that no source offers, such as a `.deb` you downloaded, are listed as well, because apt never updates those.
+
+Automatic updates never turn a source on. **Don't show again** (or `suisha sources hide`) stops the notice for the sources that are off now.
+
+### Firmware updates
+
+Suisha shows what fwupd, which comes with Ubuntu, already knows; fwupd refreshes its own list. Installing firmware can need a restart, and one that is interrupted can leave a device unusable. So it always takes a click and a confirmation, and Suisha never restarts the computer for it. Keep the computer plugged in, and if its disk is encrypted, have the recovery key at hand.
 
 ## Updating Suisha itself
 

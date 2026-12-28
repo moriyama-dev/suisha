@@ -2,8 +2,10 @@
 //! package manager has installed, planning and running the commands that
 //! change it, the schedule, the history and the settings.
 
+pub mod apt_sources;
 pub mod background;
 pub mod exec;
+pub mod firmware;
 pub mod managers;
 pub mod model;
 pub mod ops;

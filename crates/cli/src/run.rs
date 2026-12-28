@@ -135,7 +135,12 @@ pub fn finish(args: &Args, result: &OpResult) -> i32 {
     }
     for step in result.steps.iter().filter(|s| !s.success) {
         let managers: Vec<&str> = step.managers.iter().map(|m| m.as_str()).collect();
-        let managers = managers.join(", ");
+        // Firmware belongs to no package manager; the device says more.
+        let managers = if managers.is_empty() {
+            step.packages.join(", ")
+        } else {
+            managers.join(", ")
+        };
         warn(tr!("{managers} failed:", "{managers} が失敗しました："));
         for line in crate::text::message(&step.message).lines() {
             eprintln!("  {line}");

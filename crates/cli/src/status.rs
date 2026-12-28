@@ -165,10 +165,15 @@ pub fn status(args: &Args) -> Result<i32, String> {
     for line in crate::packages::os_update_lines(&system.os_updates) {
         println!("{line}");
     }
+    for line in crate::firmware::lines(&system.firmware) {
+        println!("{line}");
+    }
     let unlisted = system.mas_installable && !system.app_store_unlisted.is_empty();
     if system.restart_required
         || !system.unneeded.is_empty()
         || system.flathub_missing
+        || !system.stopped_sources.is_empty()
+        || !system.firmware_restart.is_empty()
         || system.os_auto_install_off
         || system.app_store_auto_off
         || unlisted
@@ -236,6 +241,24 @@ pub fn status(args: &Args) -> Result<i32, String> {
             )
         );
     }
+    if !system.firmware_restart.is_empty() {
+        let list = system.firmware_restart.join(", ");
+        println!(
+            "  {}",
+            tr!(
+                "A restart is needed to finish updating the firmware of: {list}",
+                "次のファームウェアの更新を完了するには再起動が必要です：{list}"
+            )
+        );
+    }
+    if !system.stopped_sources.is_empty() {
+        let names: Vec<String> = system
+            .stopped_sources
+            .iter()
+            .map(|s| s.name.clone())
+            .collect();
+        println!("  {}", crate::sources::status_line(&names));
+    }
     if system.flathub_missing {
         println!(
             "  {}",
@@ -256,6 +279,8 @@ fn action_name(action: &str) -> String {
         "update-all" => tr!("update all", "すべて更新"),
         "clean-up" => tr!("clean up", "掃除"),
         "add-flathub" => tr!("add Flathub", "Flathub を追加"),
+        "enable-sources" => tr!("turn on sources", "入手元をオン"),
+        "update-firmware" => tr!("update firmware", "ファームウェア更新"),
         other => other.to_string(),
     }
 }

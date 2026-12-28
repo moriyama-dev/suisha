@@ -8,9 +8,12 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use crate::apt_sources::{self, StoppedSource};
 use crate::exec::{find_bin, run};
+use crate::firmware::{self, FirmwareUpdate};
 use crate::managers::{self, Step};
 use crate::model::ManagerId;
+use crate::store;
 
 const REBOOT_FLAG: &str = "/var/run/reboot-required";
 const REBOOT_PACKAGES: &str = "/var/run/reboot-required.pkgs";
@@ -45,6 +48,13 @@ pub struct SystemStatus {
     pub unneeded: Vec<String>,
     /// Flatpak is installed but the Flathub app catalogue is not set up.
     pub flathub_missing: bool,
+    /// apt sources that are turned off while apps on this computer have no
+    /// source, without the ones the person has hidden.
+    pub stopped_sources: Vec<StoppedSource>,
+    /// Firmware updates that are waiting. Installed only when asked for.
+    pub firmware: Vec<FirmwareUpdate>,
+    /// Devices whose new firmware starts with the next restart.
+    pub firmware_restart: Vec<String>,
     /// macOS: what Software Update has waiting. Suisha shows these and opens
     /// Software Update; installing them is left to macOS.
     pub os_updates: Vec<OsUpdate>,
@@ -192,6 +202,25 @@ pub fn has_display() -> bool {
             .any(|v| std::env::var_os(v).is_some_and(|d| !d.is_empty()))
 }
 
+/// The turned-off apt sources the person has not hidden.
+pub fn stopped_sources() -> Vec<StoppedSource> {
+    let hidden = store::load_settings().hidden_sources;
+    let mut list = apt_sources::stopped();
+    list.retain(|s| !hidden.contains(&s.id));
+    list
+}
+
+/// Say nothing more about the sources that are turned off now. One that is
+/// turned off later is mentioned again.
+pub fn hide_stopped_sources() -> Result<store::Settings, String> {
+    let mut settings = store::load_settings();
+    for source in stopped_sources() {
+        settings.hidden_sources.push(source.id);
+    }
+    store::save_settings(&settings)?;
+    Ok(settings)
+}
+
 pub fn status() -> SystemStatus {
     let mut s = SystemStatus {
         restart_required: fs::metadata(REBOOT_FLAG).is_ok(),
@@ -222,6 +251,9 @@ pub fn status() -> SystemStatus {
     if cfg!(target_os = "macos") {
         mac_status(&mut s);
     }
+    s.stopped_sources = stopped_sources();
+    s.firmware = firmware::updates();
+    s.firmware_restart = firmware::waiting_for_restart();
     s
 }
 

@@ -6,11 +6,13 @@
 mod args;
 mod autostart;
 mod feedback;
+mod firmware;
 mod own;
 mod packages;
 mod run;
 mod schedule;
 mod setup;
+mod sources;
 mod status;
 mod text;
 
@@ -69,6 +71,14 @@ Change
   remove PACKAGE...      Remove
   cleanup                Remove packages nothing needs any more (apt autoremove)
                          (--auto on|off: also after every update; on at first)
+  sources                (Ubuntu) Check the apt sources that are turned off, for example by
+                         an upgrade of Ubuntu, and what they would update
+  sources enable [NAME...]
+                         Turn them on again (without NAME: all that are of use here)
+  sources hide           Stop mentioning the ones that are turned off now
+  firmware               (Ubuntu) List firmware updates
+  firmware update [DEVICE...]
+                         Install them. Never done automatically
   greedy on | off        (macOS) Also update Homebrew apps that update themselves (off at first)
 
 Automate
@@ -121,6 +131,14 @@ apt・snap・Flatpak・Homebrew を1つのコマンドで扱います。
   remove パッケージ...   削除する
   cleanup                不要になったパッケージを削除する（apt autoremove）
                          （--auto on|off：更新のたびにも削除する。最初はオン）
+  sources                （Ubuntu）オフになっている apt の入手元（Ubuntu のアップグレードなどで
+                         オフになる）と、そこにある更新を調べる
+  sources enable [名前...]
+                         オンに戻す（名前を省くと、役に立つものすべて）
+  sources hide           今オフになっているものを、今後お知らせしない
+  firmware               （Ubuntu）ファームウェアの更新の一覧
+  firmware update [デバイス...]
+                         ファームウェアを更新する。自動では行わない
   greedy on | off        （macOS）自分で更新する Homebrew のアプリも更新する（最初はオフ）
 
 自動化
@@ -218,6 +236,8 @@ pub fn run(args: &[String]) -> i32 {
         "remove" => packages::remove(&args),
         "cleanup" => packages::cleanup(&args),
         "greedy" => packages::greedy(&args),
+        "sources" => sources::sources(&args),
+        "firmware" => firmware::firmware(&args),
         "history" => status::history(&args),
         "schedule" => schedule::schedule(&args),
         "on" => schedule::on(&args),

@@ -10,7 +10,9 @@ use suisha_core::managers::{self, Action};
 use suisha_core::model::{ManagerId, Package, PackageRef};
 use suisha_core::ops::{self, OpResult};
 use suisha_core::store::{self, HistoryEntry, Settings};
-use suisha_core::{exec, privileged, report, schedule, self_update, setup_file, system};
+use suisha_core::{
+    apt_sources, exec, firmware, privileged, report, schedule, self_update, setup_file, system,
+};
 
 /// Only one change (install, remove, update) runs at a time.
 static BUSY: AtomicBool = AtomicBool::new(false);
@@ -412,10 +414,136 @@ async fn system_status() -> Result<system::SystemStatus, String> {
                     "linux-tools-6.8.0-149".into(),
                 ],
                 flathub_missing: true,
+                stopped_sources: demo_sources()
+                    .into_iter()
+                    .map(|s| apt_sources::StoppedSource {
+                        id: s.id,
+                        name: s.name,
+                    })
+                    .collect(),
+                firmware: vec![
+                    firmware::FirmwareUpdate {
+                        id: "a41715edae830e26b4c4a9246ffa62cddf8f7338".into(),
+                        name: "System Firmware".into(),
+                        version: "1.10".into(),
+                        new_version: "1.12".into(),
+                        summary: "Firmware for the laptop's own BIOS".into(),
+                        restart: true,
+                        ..Default::default()
+                    },
+                    firmware::FirmwareUpdate {
+                        id: "08d460be0f1f9f128413f816022a6439e0078018".into(),
+                        name: "Integrated Webcam".into(),
+                        version: "1.2.2".into(),
+                        new_version: "1.2.4".into(),
+                        vendor: "ACME Corp.".into(),
+                        ..Default::default()
+                    },
+                ],
                 ..Default::default()
             });
         }
         Ok(system::status())
+    })
+    .await
+}
+
+/// Development builds only: sample turned-off sources, one of each kind.
+fn demo_sources() -> Vec<apt_sources::Checked> {
+    use apt_sources::{Checked, Offer, State};
+    let offer = |id: &str, version: &str, new_version: &str| Offer {
+        id: id.into(),
+        version: version.into(),
+        new_version: new_version.into(),
+    };
+    [
+        (
+            "download.docker.com/linux/ubuntu",
+            State::Updates,
+            vec![
+                offer(
+                    "docker-ce",
+                    "5:29.8.2-1~ubuntu.24.04~noble",
+                    "5:29.10.2-1~ubuntu.26.04~resolute",
+                ),
+                offer(
+                    "docker-ce-cli",
+                    "5:29.8.2-1~ubuntu.24.04~noble",
+                    "5:29.10.2-1~ubuntu.26.04~resolute",
+                ),
+            ],
+        ),
+        (
+            "cli.github.com/packages",
+            State::Updates,
+            vec![offer("gh", "2.100.0", "2.108.0")],
+        ),
+        ("ppa:obsproject/obs-studio", State::NotReady, vec![]),
+        (
+            "packages.microsoft.com/repos/ms-teams",
+            State::Unused,
+            vec![],
+        ),
+    ]
+    .into_iter()
+    .map(|(name, state, packages)| Checked {
+        id: name.into(),
+        name: name.into(),
+        state,
+        packages,
+        message: String::new(),
+    })
+    .collect()
+}
+
+/// Ask the apt sources that are turned off what they have for this
+/// computer. Runs only when the person presses the button, because it
+/// connects to them.
+#[tauri::command]
+async fn check_sources() -> Result<apt_sources::Report, String> {
+    blocking(|| {
+        if demo() {
+            return Ok(apt_sources::Report {
+                sources: demo_sources(),
+                without_source: vec!["zoom".into()],
+            });
+        }
+        Ok(apt_sources::report())
+    })
+    .await
+}
+
+/// Turn apt sources on again.
+#[tauri::command]
+async fn enable_sources(app: AppHandle, ids: Vec<String>) -> Result<OpResult, String> {
+    blocking(move || {
+        let _guard = BusyGuard::take()?;
+        let steps = vec![privileged::enable_sources_step(&ids)?];
+        Ok(run_steps(&app, &steps, "enable-sources"))
+    })
+    .await
+}
+
+/// Do not mention the sources that are turned off now any more.
+#[tauri::command]
+async fn hide_stopped_sources() -> Result<Settings, String> {
+    blocking(system::hide_stopped_sources).await
+}
+
+/// Install the firmware update of one device.
+#[tauri::command]
+async fn update_firmware(app: AppHandle, id: String) -> Result<OpResult, String> {
+    blocking(move || {
+        let _guard = BusyGuard::take()?;
+        let chosen: Vec<_> = firmware::updates()
+            .into_iter()
+            .filter(|u| u.id == id)
+            .collect();
+        Ok(run_steps(
+            &app,
+            &firmware::update_steps(&chosen)?,
+            "update-firmware",
+        ))
     })
     .await
 }
@@ -595,6 +723,10 @@ pub fn run() {
             system_status,
             clean_up,
             add_flathub,
+            check_sources,
+            enable_sources,
+            hide_stopped_sources,
+            update_firmware,
             restart_app,
             get_history,
             open_app_management,

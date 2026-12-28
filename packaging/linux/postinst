@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-for helper in suisha-root suisha-auto-update suisha-self-update suisha-auto-update-access; do
+for helper in suisha-root suisha-auto-update suisha-self-update suisha-auto-update-access suisha-sources; do
     chown root:root "/usr/lib/suisha/$helper"
     chmod 0755 "/usr/lib/suisha/$helper"
 done

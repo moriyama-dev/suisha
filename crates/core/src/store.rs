@@ -99,6 +99,9 @@ pub struct Settings {
     /// an installer, which Homebrew otherwise leaves to the app
     /// (`--greedy-auto-updates`). Off unless turned on.
     pub cask_greedy: bool,
+    /// Turned-off apt sources the person does not want to hear about, by
+    /// the ids `apt_sources::stopped` gives.
+    pub hidden_sources: Vec<String>,
 }
 
 /// The longest period that can be typed in.
@@ -115,6 +118,7 @@ impl Default for Settings {
             startup_check_noticed: false,
             apt_autoremove: true,
             cask_greedy: false,
+            hidden_sources: Vec::new(),
         }
     }
 }

@@ -243,6 +243,35 @@ const en = {
   'action.clean-up': 'Remove unneeded packages',
   'action.add-flathub': 'Add Flathub',
 
+  'sources.title': 'Some apps may no longer get updates',
+  'sources.text':
+    '{n} apt sources are turned off. An upgrade of Ubuntu does that to every source that is not its own. Apps from them stay at the version they have, and apt reports nothing.',
+  'sources.textOne':
+    'One apt source is turned off. An upgrade of Ubuntu does that to every source that is not its own. Apps from it stay at the version they have, and apt reports nothing.',
+  'sources.check': 'Check for updates there',
+  'sources.enable': 'Turn on',
+  'sources.enableAll': 'Turn on {n} sources',
+  'sources.hide': 'Don’t show again',
+  'sources.state.updates': 'Has updates for apps on this computer',
+  'sources.state.current': 'Apps on this computer come from here; nothing newer yet',
+  'sources.state.unused': 'Nothing on this computer comes from here',
+  'sources.state.not-ready': 'Has nothing for this version of Ubuntu yet',
+  'sources.state.failed': 'Could not be read',
+  'sources.without':
+    'No source offers these, so apt does not update them. They came from a downloaded file, or are left over from an older Ubuntu: {list}',
+  'action.enable-sources': 'Turn on sources',
+
+  'firmware.title': '{n} firmware updates are waiting',
+  'firmware.one': '1 firmware update is waiting',
+  'firmware.text': 'Not part of “Update all” or of automatic updates. Install them one at a time, when a restart suits you.',
+  'firmware.needsRestart': 'Needs a restart',
+  'firmware.update': 'Update…',
+  'firmware.confirm':
+    'Update {name}? Keep the computer plugged in and switched on until this is done. If the disk is encrypted, have its recovery key at hand: new system firmware can make the computer ask for it.',
+  'firmware.confirmButton': 'Update now',
+  'firmware.restartText': 'The new firmware of these devices starts with the next restart: {list}',
+  'action.update-firmware': 'Update firmware',
+
   'op.running': 'Working…',
   'op.done': 'Finished.',
   'op.failed': 'Finished with problems. See the details below.',
@@ -557,6 +586,35 @@ const ja: Record<Key, string> = {
   'system.installMas': 'mas を入れる',
   'action.clean-up': '不要なパッケージを削除',
   'action.add-flathub': 'Flathub を追加',
+
+  'sources.title': '更新が止まっているアプリがあるかもしれません',
+  'sources.text':
+    'オフになっている apt の入手元が {n} 件あります。Ubuntu をアップグレードすると、Ubuntu 以外の入手元はオフになります。そこから入れたアプリは今の版のまま止まり、apt は何も知らせません。',
+  'sources.textOne':
+    'オフになっている apt の入手元が 1 件あります。Ubuntu をアップグレードすると、Ubuntu 以外の入手元はオフになります。そこから入れたアプリは今の版のまま止まり、apt は何も知らせません。',
+  'sources.check': '更新があるか調べる',
+  'sources.enable': 'オンに戻す',
+  'sources.enableAll': '{n} 件をオンに戻す',
+  'sources.hide': '今後表示しない',
+  'sources.state.updates': 'このコンピューターのアプリの更新があります',
+  'sources.state.current': 'ここから入れたアプリがあります。新しい版はまだありません',
+  'sources.state.unused': 'ここから入れたものはありません',
+  'sources.state.not-ready': 'このバージョンの Ubuntu 向けは、まだありません',
+  'sources.state.failed': '読み取れませんでした',
+  'sources.without':
+    '次のものはどの入手元にもないため、apt では更新されません。ファイルから直接入れたものか、以前の Ubuntu から残っているものです：{list}',
+  'action.enable-sources': '入手元をオンに戻す',
+
+  'firmware.title': 'ファームウェアの更新が {n} 件あります',
+  'firmware.one': 'ファームウェアの更新が 1 件あります',
+  'firmware.text': '「すべて更新」と自動更新には含まれません。再起動してもよいときに、1つずつ入れてください。',
+  'firmware.needsRestart': '再起動が必要',
+  'firmware.update': '更新…',
+  'firmware.confirm':
+    '{name} を更新しますか？終わるまで、電源につないだまま、電源を切らないでください。ディスクを暗号化している場合は、回復キーを手元に用意してください。システムのファームウェアを更新すると、入力を求められることがあります。',
+  'firmware.confirmButton': '今すぐ更新',
+  'firmware.restartText': '次のデバイスの新しいファームウェアは、再起動すると使われます：{list}',
+  'action.update-firmware': 'ファームウェアを更新',
 
   'op.running': '処理しています…',
   'op.done': '完了しました。',

@@ -199,6 +199,21 @@ pub fn run_with_env(
     }
 }
 
+/// A line without the colour codes some programs (fwupdmgr) print even when
+/// nobody reads them in a terminal.
+fn without_colours(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find("\u{1b}[") {
+        out.push_str(&rest[..start]);
+        let code = &rest[start + 2..];
+        let end = code.find(|c: char| c.is_ascii_alphabetic());
+        rest = end.map_or("", |e| &code[e + 1..]);
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Run a command that changes the system, passing each output line to
 /// `on_line` as it appears. No time limit: upgrades can take a long time.
 pub fn run_streaming(program: &Path, args: &[String], on_line: &mut dyn FnMut(&str)) -> Output {
@@ -233,6 +248,7 @@ pub fn run_streaming(program: &Path, args: &[String], on_line: &mut dyn FnMut(&s
 
     let mut out = Output::default();
     for (is_err, line) in rx {
+        let line = without_colours(&line);
         on_line(&line);
         let target = if is_err {
             &mut out.stderr
@@ -286,6 +302,15 @@ mod tests {
         assert_eq!(text.matches('\'').count(), 4);
         assert!(text.contains("with hidden answer"));
         assert!(text.ends_with("-e 'text returned of result'\n"));
+    }
+
+    #[test]
+    fn removes_colour_codes() {
+        assert_eq!(
+            without_colours("\u{1b}[31m\u{1b}[1mWARNING\u{1b}[0m: no partition"),
+            "WARNING: no partition"
+        );
+        assert_eq!(without_colours("plain [1m text"), "plain [1m text");
     }
 
     #[test]

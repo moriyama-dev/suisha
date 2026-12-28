@@ -46,6 +46,19 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/suisha/suisha-self-update</annotate>
   </action>
 
+  <action id="dev.moriyama.suisha.sources">
+    <description>Turn on software sources</description>
+    <description xml:lang="ja">ソフトウェアの入手元をオンにする</description>
+    <message>Authentication is required to turn on software sources that were turned off</message>
+    <message xml:lang="ja">オフになっているソフトウェアの入手元をオンにするには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/suisha/suisha-sources</annotate>
+  </action>
+
   <action id="dev.moriyama.suisha.configure">
     <description>Change automatic updates</description>
     <description xml:lang="ja">自動更新の設定を変更</description>

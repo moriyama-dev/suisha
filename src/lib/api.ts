@@ -91,12 +91,14 @@ export interface Settings {
   aptAutoremove: boolean;
   /** Homebrew casks: also upgrade the apps that update themselves. */
   caskGreedy: boolean;
+  /** Turned-off apt sources that are not mentioned any more, by id. */
+  hiddenSources: string[];
 }
 
 export interface HistoryEntry {
   time: string;
   trigger: 'manual' | 'scheduled';
-  action: 'install' | 'remove' | 'update' | 'update-all' | 'refresh' | 'clean-up' | 'add-flathub';
+  action: 'install' | 'remove' | 'update' | 'update-all' | 'refresh' | 'clean-up' | 'add-flathub' | 'enable-sources' | 'update-firmware';
   managers: ManagerId[];
   packages: string[];
   success: boolean;
@@ -120,6 +122,12 @@ export interface SystemStatus {
   restartPackages: string[];
   unneeded: string[];
   flathubMissing: boolean;
+  /** apt sources that are turned off while apps here have no source. */
+  stoppedSources: StoppedSource[];
+  /** Firmware updates that are waiting. */
+  firmware: FirmwareUpdate[];
+  /** Devices whose new firmware starts with the next restart. */
+  firmwareRestart: string[];
   /** macOS: what Software Update has waiting. */
   osUpdates: OsUpdate[];
   /** macOS: installing system updates automatically is turned off. */
@@ -129,6 +137,35 @@ export interface SystemStatus {
   /** macOS: App Store apps that are not listed, because mas is not installed. */
   appStoreUnlisted: string[];
   masInstallable: boolean;
+}
+
+export interface StoppedSource {
+  id: string;
+  name: string;
+}
+
+export interface CheckedSource extends StoppedSource {
+  state: 'updates' | 'current' | 'unused' | 'not-ready' | 'failed';
+  /** Packages on this computer that the source offers; newVersion is empty when nothing is newer. */
+  packages: { id: string; version: string; newVersion: string }[];
+  message: string;
+}
+
+export interface SourcesReport {
+  sources: CheckedSource[];
+  /** Installed packages that no source offers. */
+  withoutSource: string[];
+}
+
+export interface FirmwareUpdate {
+  id: string;
+  name: string;
+  vendor: string;
+  version: string;
+  newVersion: string;
+  summary: string;
+  urgency: string;
+  restart: boolean;
 }
 
 export interface OsUpdate {
@@ -199,6 +236,10 @@ export const api = {
   systemStatus: () => invoke<SystemStatus>('system_status'),
   cleanUp: () => invoke<OpResult>('clean_up'),
   addFlathub: () => invoke<OpResult>('add_flathub'),
+  checkSources: () => invoke<SourcesReport>('check_sources'),
+  enableSources: (ids: string[]) => invoke<OpResult>('enable_sources', { ids }),
+  hideStoppedSources: () => invoke<Settings>('hide_stopped_sources'),
+  updateFirmware: (id: string) => invoke<OpResult>('update_firmware', { id }),
   restartApp: () => invoke<void>('restart_app'),
   openAppManagement: () => invoke<void>('open_app_management'),
   redactReport: (text: string) => invoke<string>('redact_report', { text }),

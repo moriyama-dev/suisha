@@ -587,6 +587,7 @@ pub fn save_auto_update(settings: Settings) -> Result<(Settings, Option<String>)
         startup_check_noticed: previous.startup_check_noticed,
         apt_autoremove: previous.apt_autoremove,
         cask_greedy: previous.cask_greedy,
+        hidden_sources: previous.hidden_sources,
         ..settings
     };
     store::save_settings(&settings)?;

@@ -168,7 +168,9 @@
         <div class="main">
           <div>
             <strong>{t(`action.${e.action}` as Key)}</strong>
-            <span class="muted"> · {e.managers.map((m) => MANAGER_LABELS[m]).join(', ')}</span>
+            {#if e.managers.length}
+              <span class="muted"> · {e.managers.map((m) => MANAGER_LABELS[m]).join(', ')}</span>
+            {/if}
           </div>
           <div class="desc">{e.packages.length ? e.packages.join(', ') : t('history.all')}</div>
           {#if !e.success && e.message && e.message !== 'cancelled'}

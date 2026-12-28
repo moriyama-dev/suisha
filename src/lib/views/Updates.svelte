@@ -2,6 +2,8 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { api, MANAGER_LABELS, toRef, type Package } from '$lib/api';
   import AutoUpdate from '$lib/components/AutoUpdate.svelte';
+  import Firmware from '$lib/components/Firmware.svelte';
+  import StoppedSources from '$lib/components/StoppedSources.svelte';
   import SystemNotices from '$lib/components/SystemNotices.svelte';
   import { t, type Key } from '$lib/i18n.svelte';
   import { app, loadSystem, loadUpdates, managers, managersOf, op, runOp, updateCount } from '$lib/state.svelte';
@@ -73,6 +75,8 @@
   </div>
 
   <SystemNotices />
+  <StoppedSources />
+  <Firmware />
 
   <div class="summary">
     <p>

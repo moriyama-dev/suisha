@@ -54,4 +54,39 @@ if suisha frobnicate 2> /dev/null; then
     echo "suisha accepted an unknown command." >&2
     exit 1
 fi
+# An apt source that is turned off, as an upgrade of Ubuntu leaves it, is
+# found, turned on again, and brings its update.
+suisha sources > /dev/null
+suisha firmware
+work="$(mktemp -d)"
+chmod 755 "${work}"
+for version in 1.0 2.0; do
+    mkdir -p "${work}/pkg/DEBIAN" "${work}/repo"
+    printf 'Package: suisha-test-app\nVersion: %s\nArchitecture: all\nMaintainer: Test <test@example.com>\nDescription: Test\n' \
+        "${version}" > "${work}/pkg/DEBIAN/control"
+    dpkg-deb --build "${work}/pkg" "${work}/repo/app_${version}.deb" > /dev/null
+done
+sudo dpkg -i "${work}/repo/app_1.0.deb" > /dev/null
+rm "${work}/repo/app_1.0.deb"
+{
+    dpkg-deb --field "${work}/repo/app_2.0.deb"
+    echo "Filename: ./app_2.0.deb"
+    echo "Size: $(stat -c %s "${work}/repo/app_2.0.deb")"
+    echo "SHA256: $(sha256sum "${work}/repo/app_2.0.deb" | cut -d ' ' -f 1)"
+} > "${work}/repo/Packages"
+printf 'Enabled: no\nTypes: deb\nURIs: http://127.0.0.1:8461/\nSuites: ./\nTrusted: yes\n' \
+    | sudo tee /etc/apt/sources.list.d/suisha-test.sources > /dev/null
+python3 -m http.server 8461 --bind 127.0.0.1 --directory "${work}/repo" > /dev/null 2>&1 &
+server=$!
+trap 'kill "${server}"' EXIT
+sleep 2
+suisha sources --json \
+    | jq -e '.sources[] | select(.id == "suisha-test.sources:1") | .state == "updates"'
+suisha sources enable suisha-test --yes
+suisha updates | grep '^apt:suisha-test-app '
+suisha update apt:suisha-test-app --yes
+dpkg-query -W -f '${Version}\n' suisha-test-app | grep -Fx 2.0
+sudo dpkg -r suisha-test-app > /dev/null
+sudo rm -r /etc/apt/sources.list.d/suisha-test.sources "${work}"
+
 echo "The suisha command works."

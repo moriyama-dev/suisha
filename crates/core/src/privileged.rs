@@ -361,6 +361,32 @@ pub fn autoremove_step() -> Result<Step, String> {
     Ok(step(&elevation, command, vec![ManagerId::Apt], vec![]))
 }
 
+/// Turn apt sources on again. The helper takes the ids of sources that are
+/// already in `/etc/apt/sources.list.d`, never an address.
+pub fn enable_sources_step(ids: &[String]) -> Result<Step, String> {
+    let h = helper("suisha-sources")
+        .ok_or("Turning on a source needs the suisha-cli package (its helper was not found).")?;
+    let mut command = vec![h.to_string_lossy().into_owned()];
+    command.extend(ids.iter().cloned());
+    Ok(step(
+        &interactive()?,
+        command,
+        vec![ManagerId::Apt],
+        ids.to_vec(),
+    ))
+}
+
+/// fwupd decides by itself who may update what, and shows the system's
+/// password dialog when it wants one. In a terminal there may be no such
+/// dialog, so the command goes through `sudo` there.
+pub fn firmware_elevation() -> Result<Elevation, String> {
+    if TERMINAL.load(Ordering::SeqCst) {
+        interactive()
+    } else {
+        Ok(Elevation::Direct)
+    }
+}
+
 /// Update Suisha itself from its apt repository.
 pub fn self_update_step(attended: bool) -> Result<Step, String> {
     let h = helper("suisha-self-update")

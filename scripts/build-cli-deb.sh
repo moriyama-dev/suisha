@@ -8,11 +8,13 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BINARY="${1:-$ROOT/target/release/suisha-cli}"
 OUT="${2:-$ROOT/target/release/bundle/deb}"
+# The helper that turns apt sources on is built next to the command.
+SOURCES="$(dirname "$BINARY")/suisha-sources"
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -n 1)"
 ARCH="$(dpkg --print-architecture)"
 # The oldest glibc the binary runs on, read from the symbols it uses.
-GLIBC="$(objdump -T "$BINARY" | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/^GLIBC_//' | sort -V | tail -n 1)"
+GLIBC="$(objdump -T "$BINARY" "$SOURCES" | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/^GLIBC_//' | sort -V | tail -n 1)"
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -22,6 +24,7 @@ install -D -m 0755 "$BINARY" "$PKG/usr/bin/suisha"
 for helper in suisha-root suisha-auto-update suisha-self-update suisha-auto-update-access; do
     install -D -m 0755 "$ROOT/packaging/linux/$helper" "$PKG/usr/lib/suisha/$helper"
 done
+install -D -m 0755 "$SOURCES" "$PKG/usr/lib/suisha/suisha-sources"
 install -D -m 0644 "$ROOT/packaging/linux/dev.moriyama.suisha.policy" \
     "$PKG/usr/share/polkit-1/actions/dev.moriyama.suisha.policy"
 install -D -m 0644 "$ROOT/packaging/linux/suisha-archive-keyring.asc" \

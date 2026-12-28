@@ -151,6 +151,9 @@ pub fn updates(args: &Args) -> Result<i32, String> {
         for line in os_update_lines(&suisha_core::system::os_updates()) {
             println!("{line}");
         }
+        for line in crate::firmware::lines(&suisha_core::firmware::updates()) {
+            println!("{line}");
+        }
     }
     Ok(i32::from(failed))
 }
